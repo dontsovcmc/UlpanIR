@@ -12,6 +12,9 @@ segmentation.md, behaviour-change.md §8, §10). Предыдущий разбо
 
 Решения владельца (29.11.2026): цель лендинга — лист ожидания Kickstarter; английский, глобально;
 настройка кодов — вручную на странице; учитель сам не настраивает — просит ученика или студента.
+Решения 29.11.2026, второй круг: цена $40, early-bird $30, гарантия возврата; бренды на лендинге — «работает»;
+настройка — 1 минута, проектор выбирается из списка на странице настройки (списка пока нет — его надо
+добавить на страницу); кнопка B — на выбор, в том числе для второго устройства в классе.
 
 ---
 
@@ -60,7 +63,7 @@ segmentation.md, behaviour-change.md §8, §10). Предыдущий разбо
 |---|---|---|
 | Заметная добавленная ценность | средняя–сильная | одно нажатие вместо поиска пульта, стула, звонка в IT |
 | Спрос, который можем создать | средняя | группы учителей в соцсетях и учительские блогеры; Kickstarter учителям не родной |
-| Маржа на штуку | средняя | ориентир цены: замена пульта $13–80; себестоимость `[ЗАМЕРИТЬ]` |
+| Маржа на штуку | средняя | цена $40 (early-bird $30) при ориентире замены пульта $13–80; себестоимость `[ЗАМЕРИТЬ]` |
 | Размер × готовность сменить | слабая–средняя | SAM ≈ 0,5 млн комнат (≈ $10 млн) в США, Англии и Израиле; рынок проекторов в школах падает (−46 % по стоимости к 2029 году) |
 | Барьер (закон / невозможная технология) | пройден | |
 
@@ -70,12 +73,13 @@ segmentation.md, behaviour-change.md §8, §10). Предыдущий разбо
 
 ### Главные риски и самая дешёвая проверка
 
-1. **Учитель сам заплатит $20–30 за личный пульт** → реклама на учительские группы, ведущая на этот
-   лендинг; порог успеха `[РЕШИТЬ]`, например ≥ 5 % посетителей оставили email и бренд проектора.
+1. **Учитель сам заплатит $30–40 за личный пульт** — это выше обычной замены ($13–35) → реклама на
+   учительские группы, ведущая на этот лендинг; порог успеха `[РЕШИТЬ]`, например ≥ 5 % посетителей
+   оставили email и бренд проектора.
 2. **Коды из открытой базы работают на реальных проекторах** → проверить 5 брендов (Epson, BenQ,
    Optoma, Acer, ViewSonic) в школе или ульпане до Kickstarter. Сейчас коды взяты только из базы Flipper-IRDB.
-3. **Ученик настроит пульт за ≤ 5 минут без подсказок** → дать трём ученикам или студентам брелок и
-   ссылку, засечь время.
+3. **Ученик настроит пульт за 1 минуту без подсказок** → дать трём ученикам или студентам брелок и
+   ссылку, засечь время. Предпосылка: на странице настройки есть выбор проектора из списка.
 
 ---
 
@@ -99,7 +103,7 @@ for the room remote again.**
 press. No hunting for the room remote, no standing on a chair, no calling IT while the class waits.
 
 **CTA button:** Join the waitlist
-**Under the button:** Get the early-bird price on Kickstarter launch day. One email, no spam.
+**Under the button:** $30 early-bird instead of $40 on Kickstarter launch day. One email, no spam.
 
 **Visual:** a hand with a keyring pressing the button; behind it, a projector screen already lit up in front of a class.
 
@@ -111,8 +115,8 @@ press. No hunting for the room remote, no standing on a chair, no calling IT whi
 
 - **Turn the projector on the moment you walk in.** One press on your keys, from the doorway.
 - **Turn it off when you leave.** Press twice, just like the original remote, so the lamp doesn't burn all afternoon.
-- **Second button for what you use most.** Blank the screen while you explain, freeze the slide, or switch input.
-  A student sets it once.
+- **Second button — your choice.** Blank the screen while you explain, freeze the slide, switch input, or run
+  another infrared device in the room. A student sets it once.
 
 *Основные работы вместе с большой работой, которой они служат.*
 
@@ -136,7 +140,8 @@ other rooms», «a stick for the on button».*
 |---|---|---|
 | Turning the projector on | find the remote, or climb, or call IT | **1 press** on your keys |
 | Rooms covered | one remote per room, shared by everyone | **every room with the same projector brand** — Epson uses one power code across 16+ models |
-| Setup | — | **once, ~2 minutes** `[ЗАМЕРИТЬ]` in a web page; no app, no account, no Wi-Fi |
+| Setup | — | **once, 1 minute**: pick your projector from a list in a web page; no app, no account, no Wi-Fi |
+| Price | replacement remote that gets lost again | **$40**, early-bird **$30**; full refund if it doesn't work with your projector |
 | Battery | AAA pair in a remote that walks away | **standard CR2032 coin cell**; the remote draws no power between presses `[ЗАМЕРИТЬ срок службы]` |
 | Size | full-size remote | **keychain size** `[ЗАМЕРИТЬ мм]` |
 
@@ -146,16 +151,18 @@ other rooms», «a stick for the on button».*
 
 **Heading:** Set up once. Use every day.
 
-1. **Ask any student.** They open `ulpanir` setup page in Chrome or Edge on a laptop or Android phone and hold both
-   buttons on the remote for 4 seconds.
-2. **They pick the code for your projector.** We show it for your brand right on this page (see below).
-3. **Save.** Done. Button A turns your projector on, button B does what you chose.
+1. **Ask any student.** They open the UlpanIR setup page in Chrome or Edge on a computer and hold both buttons on
+   the remote for 4 seconds.
+2. **They pick your projector from the list.** Brand, then model.
+3. **Save.** One minute, done. Button A turns your projector on, button B does what you chose.
 
 **Small print:** Setup works in Chrome and Edge (Windows, macOS, Android, Linux). Not in Safari or on iPhone —
 use any laptop for those two minutes.
 
 *Возможности здесь — доказательство, а не главное сообщение. «Ask any student» снимает страх «я не разберусь»
-(решение владельца). Ограничение Safari названо сразу: это реальный барьер, скрывать его нельзя.*
+(решение владельца). Ограничение Safari названо сразу: это реальный барьер, скрывать его нельзя.
+Шаг 2 требует списка «бренд → модель → код» на странице настройки — сейчас коды вводятся вручную.
+Без списка обещание «1 минута» не выполняется (communication.md §9).*
 
 ### Блок 6. Will it work with my projector? (интерактивный блок)
 
@@ -178,9 +185,8 @@ use any laptop for those two minutes.
 **Under the result:** Want us to confirm your exact model? Leave your email and the model on the sticker.
 
 *Это вкус момента «ага» прямо на лендинге и одновременно лид-магнит для работы, предшествующей покупке
-(«подойдёт ли мне?»). Источник кодов — Flipper-IRDB (лицензия CC0). Важно: в реальности проверен
-только расчёт по базе; ✅ до проверки на железе — гипотеза. `[РЕШИТЬ]`: оставить ✅ или написать
-«Expected to work — testing now».*
+(«подойдёт ли мне?»). Источник кодов — Flipper-IRDB (лицензия CC0). Решение владельца: пока писать
+«работает». На железе коды не проверены — риск закрывает гарантия возврата.*
 
 ### Блок 7. Why the usual fixes don't work
 
@@ -199,9 +205,10 @@ use any laptop for those two minutes.
 
 **Heading:** Questions teachers ask
 
-- **"I'm not techy."** You don't have to be. Any student can set it up in a couple of minutes, once.
-- **"What if it doesn't work with my projector?"** Check above before you buy. `[РЕШИТЬ: гарантия возврата,
-  например "Not working? Full refund within 30 days."]`
+- **"I'm not techy."** You don't have to be. Any student can set it up in one minute, once: pick your projector
+  from a list.
+- **"What if it doesn't work with my projector?"** Check above before you buy. And if it still doesn't work,
+  we'll refund you in full within 30 days.
 - **"Won't it get lost like the others?"** It lives on your keys, not on the desk. When schools gave each teacher
   a personal remote, people looked after them.
 - **"Can students mess with it?"** It's in your pocket. To change its codes you need the remote in hand and
@@ -222,9 +229,8 @@ use any laptop for those two minutes.
 You walk in, press once on your keys, and the screen is warming up before your bag hits the chair. The first slide is
 on the wall while the class is still settling. Nobody saw you climb on a chair, and nobody had to call IT.
 
-**Founder story (draft):** "I built UlpanIR for my own Hebrew class. Our room's projector remote had vanished, and every
-lesson started with someone standing on a chair. Now the remote is on my keys." `[РЕШИТЬ: подтвердить или
-переписать — история владельца]`
+**Founder story:** "In my Hebrew class, the teacher switched the projector on by poking its button with a stick.
+Every lesson. As an engineer, it physically hurt to watch. So I built a remote that lives on her keys."
 
 *Напоминание о большой работе и конкретная история: она сразу несёт ценность, снимает страх и отключает
 старый способ (consideration-activators §6).*
@@ -240,8 +246,8 @@ lesson started with someone standing on a chair. Now the remote is on my keys." 
 - [ ] I'd want a pack for my department (3–5 remotes)
 
 **Button:** Join the waitlist
-**Under the button:** Early-bird price on launch day `[РЕШИТЬ: цена или «up to 40% off»]`. We'll also
-check your projector model.
+**Under the button:** $30 early-bird price instead of $40 on launch day. Full refund if it doesn't work
+with your projector. We'll also check your projector model.
 
 **After submit:** "You're on the list. Know a colleague who keeps losing the remote? Send them this page."
 
@@ -252,7 +258,10 @@ check your projector model.
 ### Блок 11. FAQ (короткий)
 
 - **When does it ship?** `[РЕШИТЬ]` We'll announce the date on Kickstarter launch day.
-- **How many buttons?** Two: A (usually power on) and B (power off, blank, freeze or input — your choice).
+- **How many buttons?** Two: A (usually power on) and B — your choice: power off, blank, freeze, input, or another
+  infrared device in the room.
+- **How much?** $40. Early-bird on Kickstarter: $30.
+- **What if it doesn't work?** Full refund within 30 days.
 - **Does it work in every room?** In every room with a projector that uses the same code — usually the whole
   building, because schools tend to buy one brand.
 - **Is it open source?** Yes — firmware and setup page are on GitHub. `[РЕШИТЬ: упоминать ли]`
