@@ -4,17 +4,9 @@
 
 Что уже есть и что ограничивает решение:
 
-- **Гребёнка J1 1×9** (`add-board-hardware`, design «Первая прошивка»; плата «UlpanIR v0.1», 30.11.2026, порядок
-  выводов до производства может поменяться):
-  - 1 — BTNB_N;
-  - 2 — BTNA_N;
-  - 3 — GND;
-  - 4 — SWDIO (PB14);
-  - 5 — SWCLK (PB15);
-  - 6 — TX лога (PA9, 115200 8N1);
-  - 7 — RX;
-  - 8 — VBAT_SW, после ключа (подпись «3V3»);
-  - 9 — VBAT, до ключа Q3 (подпись «BAT»).
+- **Гребёнка J1 1×9** (плата «UlpanIR v0.1», 30.11.2026; порядок выводов до производства может поменяться) — выводы
+  в `hardware/schematic/netlist.md`, «Гребёнка J1». Лог пульта — J1.6 (TX, PA9, 115200 8N1); VBAT (J1.9) — до ключа Q3,
+  VBAT_SW (J1.8, «3V3») — после ключа.
 - **USB на плате не выведен.** BOOT (PB22) выведен на площадку TP_BOOT (с 28.11.2026), но на гребёнку не идёт, поэтому
   стенд шьёт чип только по 2-проводной отладке WCH (RVSWD); загрузчик в ПЗУ по UART (J1.6/J1.7) — ручной запасной путь
   (`hardware/README.md` §1).
@@ -68,8 +60,10 @@ stand/
   platformio.ini      env esp32c6 и native
   src/main.cpp        сборка: задачи, порт, линии
   src/pins.h          выводы Super Mini (таблица в stand/README.md — источник правды)
-  src/core/           чистый C++: console, commands, press, nec_rx, flash_rx, power_level
-  src/port/           железо: lines_gpio, uart_log, ir_rmt, adc, ble_client, rvswd (+ funprog)
+  src/core/           чистый C++: console, reader, stand (команды, нажатия, приём образа), nec_rx, crc32;
+                      интерфейсы adc, ble, debug, io, lines (порог «включён» — adc.h)
+  src/port/           железо: lines_gpio, uart_log, ir_rmt, adc_vbat, ble_client, debug_rvswd
+                      (+ bitbang_rvswd_c6.h, funprog_glue)
   vendor/ch32fun/     нужные файлы minichlink/funprog, LICENSE (MIT), VERSION с коммитом
   test/               Unity, env native; поддельные Lines/Clock/Debug/Adc/Ble
   host/stand.py       скрипт Mac (PEP 723: pyserial), host/test_stand.py — pytest на поддельном стенде
@@ -119,7 +113,7 @@ SWIO у CH32V003.
 Отклонённые варианты:
 - **Эмулировать WCH-Link** для `wlink` или `minichlink`: у C6 нет USB OTG, только USB Serial/JTAG — своё USB-устройство
   не сделать.
-- **Загрузчик ПЗУ по UART**: BOOT не выведен.
+- **Загрузчик ПЗУ по UART**: BOOT (PB22) выведен только на площадку TP_BOOT, не на J1 — стенд не может им управлять.
 - **Писать алгоритм CH5xx с нуля**: funprog уже прошёл этот путь на CH570/CH582/CH592.
 
 WCH-LinkE остаётся запасным путём: `make flash-link` и проверка «тот же чип отвечает WCH-LinkE».
@@ -150,17 +144,7 @@ HEX не поддерживается: `make` уже даёт `.bin`.
 ### 7. Линии: «0 или вход», напрямую, без подтяжек
 Выводы — те, что waterius_flasher уже использует на Super Mini:
 
-| Super Mini | Резистор | J1 | Цепь | Роль |
-|---|---|---|---|---|
-| GPIO1 | — | 2 | BTNA_N | кнопка A: только 0 или вход |
-| GPIO2 | — | 1 | BTNB_N | кнопка B: только 0 или вход |
-| GPIO18 | — | 5 | SWCLK | выход только во время сеанса отладки |
-| GPIO19 | — | 4 | SWDIO | вход/выход, встроенная подтяжка только во время сеанса |
-| GPIO4 | — | 6 | TX пульта | приём лога UART1 115200 8N1, без подтяжки |
-| GPIO0 | — | 8 | VBAT_SW | АЦП, признак «включён»; встроенная подтяжка к земле разряжает C8 |
-| GPIO3 | — | — | выход ИК-приёмника | RMT RX |
-| 3V3 | — | 9 | VBAT | питание платы; ИК-приёмник — тоже от 3V3 |
-| GND | — | 3 | GND | общий |
+Таблица проводки (Super Mini ↔ J1) — `stand/README.md`, «Проводка».
 
 - J1.7 (RX пульта) не подключается.
 - Не занимать:

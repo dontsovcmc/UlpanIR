@@ -1,6 +1,6 @@
 # Страница настройки пульта
 
-Рядом — `stand/index.html`: прошивка стенда (ESP32-C6) из браузера, см. `stand/README.md`.
+Рядом — `stand/index.html`: прошивка стенда (ESP32-C6) из браузера, см. `../stand/README.md`.
 
 `index.html` + `protocol.js` — статическая страница без сборки: Web Bluetooth в Chrome и Edge
 (Windows, macOS, Linux, Android). Протокол — `docs/ble_protocol.md`, требования —
@@ -45,7 +45,8 @@ cd web && python3 -m http.server 8000 --bind 127.0.0.1   # открыть http:/
 ## Публикация
 
 **https://dontsovcmc.github.io/UlpanIR/** — GitHub Pages, публикует сценарий `.github/workflows/pages.yml` при каждом
-push в `main`, затрагивающем `web/`: сначала тесты логики, потом публикация каталога `web/`.
+push в `main`, затрагивающем `web/` или исходники стенда (`stand/src/`, `stand/vendor/`, `stand/platformio.ini`,
+`stand/Makefile`): сначала тесты логики, потом сборка образа стенда (`make -C stand web`) и публикация каталога `web/`.
 
 ## Что проверено и что нет (26.11.2026)
 
