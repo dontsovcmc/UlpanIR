@@ -1,4 +1,4 @@
-// core::Adc: VBAT_SW (J1.5) на GPIO0, ослабление 12 дБ, встроенная подтяжка к земле (design §6).
+// core::Adc: VBAT_SW (J1.8) на GPIO0, ослабление 12 дБ, встроенная подтяжка к земле (design §6).
 #pragma once
 #include "core/adc.h"
 

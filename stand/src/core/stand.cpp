@@ -204,7 +204,7 @@ const char *Stand::family_name(uint8_t family, char *buf, size_t cap) {
 }
 
 bool Stand::session(ChipId &id) {
-  // Узел A в 0: Q1 открыт и МК питается, даже когда его ядро остановлено (design §6).
+  // Узел A в 0: Q3 открыт и МК питается, даже когда его ядро остановлено (design §6).
   d_.lines.press(BTN_A);
   d_.clock.sleep_ms(SESSION_POWER_MS);
   if (d_.debug.attach(id)) return true;
