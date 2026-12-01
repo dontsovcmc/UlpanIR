@@ -8,5 +8,5 @@
 #define PIN_SWCLK 18    // J1.5 SWCLK (PB15): выход только во время сеанса отладки
 #define PIN_SWDIO 19    // J1.4 SWDIO (PB14): встроенная подтяжка только во время сеанса
 #define PIN_LOG_RX 4    // J1.6 TX пульта (PA9): приём лога UART1 115200 8N1, без подтяжки
-#define PIN_VBAT_SW 0   // J1.8 VBAT_SW: АЦП, встроенная подтяжка к земле разряжает C8
+#define PIN_VBAT_SW 0   // J1.8 VBAT_SW: АЦП, встроенная подтяжка к земле разряжает C4
 #define PIN_IR 3        // выход ИК-приёмника 38 кГц: RMT RX
