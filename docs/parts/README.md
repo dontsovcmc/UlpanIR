@@ -15,7 +15,7 @@
 | Q2, Q3 (до v0.1) | IRLML6344TRPBF (Infineon) — заменён (сейчас AO3400A) | C53550 | `IRLML6344TRPBF_Infineon_C53550.pdf` |
 | LED1, LED2 | VSMY14940 (Vishay) | C511069 | `VSMY14940_Vishay_C511069.pdf`, фото `VSMY14940_photo.png` |
 | LED1, LED2 — замена | A-SP158IR1C-A02-2D (Amicc) | C5179598 | `A-SP158IR1C-A02-2D_Amicc_C5179598.pdf`; на площадках Vishay — `ir_led_footprint.png` |
-| D1, D2 (v0.1, с 01.12.2026) | 1N4148WS (JSCJ), SOD-323; до v0.1 — D1–D4, в выгрузке 30.11 — 1N4148WT | C2128 | `1N4148WS_JSCJ_C2128.pdf` |
+| D1, D2 (v0.1, с вечера 30.11.2026) | 1N4148WS (JSCJ), SOD-323; до v0.1 — D1–D4, в выгрузке 30.11 — 1N4148WT | C2128 | `1N4148WS_JSCJ_C2128.pdf` |
 | D3, D4 (в ранней v17) | RB520S30 (Nexperia) — снят | C96237 | `RB520S30_Nexperia_C96237.pdf` |
 | Q3 (v0.1) | AO3401A (AOS), ключ защёлки (в выгрузке 30.11 — UMW C347476) | C15127 | не скачан |
 | Q1, Q4 (v0.1) | AO3400A (AOS), удержание и ИК-ключ (в выгрузке 30.11 — 2N7002KW CJ C504047) | C20917 | `AO3400A_AOS_C20917.pdf` |
