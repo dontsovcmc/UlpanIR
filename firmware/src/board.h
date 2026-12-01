@@ -5,7 +5,7 @@
 #include "CH59x_common.h"
 
 #if defined(BOARD_ULPANIR)
-/* IR carrier: TMR1 PWM on PA10 -> R4 -> gate of Q3 */
+/* IR carrier: TMR1 PWM on PA10 -> R4 -> gate of Q4 */
 #define IR_PIN_REMAP     0              /* TMR1 on PA10 */
 #define IR_PORT_B        0
 #define IR_PIN           GPIO_Pin_10
@@ -13,12 +13,12 @@
 #define LED_PORT_B       1
 #define LED_PIN          GPIO_Pin_4
 #define LED_ACTIVE_HIGH  1
-/* Buttons via Schottky to MCU, internal pull-up, pressed = low */
+/* Buttons via diodes D1 (A) / D2 (B) to MCU, internal pull-up, pressed = low */
 #define BTN_A_PORT_B     0
 #define BTN_A_PIN        GPIO_Pin_4     /* PA4 */
 #define BTN_B_PORT_B     1
 #define BTN_B_PIN        GPIO_Pin_7     /* PB7 */
-/* Power latch hold: PA15 -> gate of Q2; high keeps the board powered */
+/* Power latch hold: PA15 -> gate of Q1; high keeps the board powered */
 #define HAS_HOLD         1
 #define HOLD_PIN         GPIO_Pin_15    /* PA15 */
 

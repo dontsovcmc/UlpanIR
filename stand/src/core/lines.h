@@ -1,4 +1,4 @@
-// Линии кнопок J1.1 и J1.3: только 0 или вход (design §7). Ноги знает только port/lines_gpio.
+// Линии кнопок J1.1 и J1.2: только 0 или вход (design §7). Ноги знает только port/lines_gpio.
 #pragma once
 #include <stdint.h>
 

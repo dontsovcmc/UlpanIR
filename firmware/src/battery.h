@@ -1,4 +1,4 @@
-/* Battery voltage through the internal ADC channel (VDD33 = battery after Q1). */
+/* Battery voltage through the internal ADC channel (VDD33 = battery after Q3). */
 #ifndef BATTERY_H
 #define BATTERY_H
 #include <stdint.h>

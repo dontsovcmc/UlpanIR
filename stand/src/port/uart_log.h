@@ -1,4 +1,4 @@
-// Приём лога пульта с J1.8: UART1 115200 8N1, только RX, без подтяжки (design §7).
+// Приём лога пульта с J1.6: UART1 115200 8N1, только RX, без подтяжки (design §7).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

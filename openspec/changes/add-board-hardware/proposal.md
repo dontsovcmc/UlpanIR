@@ -21,6 +21,6 @@
 
 ## Impact
 
-- Новый каталог `hardware/` (проект EasyEDA `easyeda/`, схема `schematic/`, производство `fab/`, версии разводки `pcb_versions/`, `enclosure.md`), дополнение `docs/measurements.md`.
+- Новый каталог `hardware/` (проект EasyEDA `easyeda/`, схема `schematic/`, производство `fab/`, версии разводки `pcb_versions/`, `enclosure.md`), дополнение `docs/measurements.md` (будет создан при замерах).
 - Зависит от результатов `add-power-latch` (номиналы, решение по защёлке).
 - Внешнее: EasyEDA Pro, JLCPCB, WCH-LinkE, проектор Optoma X341 для проверки.

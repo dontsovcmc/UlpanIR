@@ -1,26 +1,29 @@
 # Производственные файлы
 
-> **v17 — черновик, плата не финальная.** PCB дальше дорабатывает электронщик; эти файлы не заказывать до его правок.
+> **v0.1 (30.11.2026)** — схема и плата исправлены электронщиком, выгружены из EasyEDA (источник истины).
+> Перед заказом — свежий расчёт цены (ниже расчёты для v16/v17, они устарели) и проверка поворотов деталей на шаге
+> Component Placements.
 
-Здесь только последняя версия. Прежние Gerber (v3–v14) — в истории git: `git log -- hardware/fab`.
+Здесь только последняя версия. Прежние Gerber (v3–v17) — в истории git: `git log -- hardware/fab`.
 
 | Файл | Что | Откуда |
 |---|---|---|
-| `Gerber_PCB1_v17_0.8mm_2026-11-29.zip` | **для заказа при толщине 0,8 мм** (v17: v16 с компактной антенной WCH «0.8c» и фидером 0,69 мм, `hardware/pcb_versions/README.md`) | EasyEDA Pro, PCB1 → Gerber, 29.11.2026 |
-| `Gerber_PCB1_v16_0.6mm_2026-11-29.zip` | **для заказа при толщине 0,6 мм** (v16: v15, пазы контактов батарейки по донору, +40 переходов сшивки GND; `hardware/pcb_versions/README.md`), толщина 0,6 мм | EasyEDA Pro, PCB1 → Gerber, 29.11.2026 |
-| `Gerber_PCB1_v15_2026-11-29.zip` | **не заказывать** — v15, пазы батарейки не на местах донора (`hardware/pcb_versions/README.md`, v15; рабочая PCB1, v14 — копия `PCB1_v14_2026-11-28`). Контур платы брелка 33,75 × 22,5 мм, **толщина 0,6 мм** | EasyEDA Pro, PCB1 → Gerber, 29.11.2026 |
-| `UlpanIR_BOM_jlcpcb.csv` | список деталей для сборки JLCPCB: 18 строк, 32 детали, у всех код LCSC (с v17 D3, D4 — 1N4148WS) | EasyEDA Pro, PCB1 → BOM, 27.11.2026 (v11), переведён в UTF-8 CSV формата JLCPCB; выгрузки v15 и v16 (29.11.2026) совпали построчно |
-| `UlpanIR_CPL_jlcpcb.csv` | координаты и повороты тех же 32 деталей, верхняя сторона | EasyEDA Pro, PCB1 → Pick and Place, 29.11.2026 (v15); выгрузка v16 совпала — сдвинуты только свободные площадки BAT±. Начало координат EasyEDA — не центр платы: центр в (−1,62; 0,45) мм |
+| `Gerber_UlpanIR_v0.1_0.8mm_2026-11-30.zip` | **для заказа**, плата 33,75 × 22,5 мм, 2 слоя, **толщина 0,8 мм** (в Gerber её нет — задаётся в заказе) | EasyEDA Pro, `PCB1_FINAL_BY_@iabolshenemogu` → Gerber, 30.11.2026 |
+| `UlpanIR_BOM_jlcpcb.csv` | список деталей для сборки JLCPCB: 20 строк, 31 деталь, у всех код LCSC | EasyEDA Pro → BOM, 30.11.2026, переведён в CSV формата JLCPCB; убраны U2 (антенна — медь) и RST (тестовая площадка): в EasyEDA у них стоит «Add into BOM» без кода |
+| `UlpanIR_CPL_jlcpcb.csv` | координаты и повороты тех же 31 детали, верхняя сторона | EasyEDA Pro → Pick and Place, 30.11.2026. Начало координат EasyEDA — не центр платы: центр в (−1,62; 0,45) мм |
 
-В BOM и CPL нет непаяемых позиций: C10, JP1, гребёнка J1. C11 и C12 — «NC», только площадки.
+Не паяет JLCPCB: J1 (гребёнка), JP1 (перемычка), C11, C12 («NC»), U2 (антенна), площадки RST, TP_BOOT, TP_HOLD, TP_IRK.
+Зачем каждая деталь — `../components.md`.
 
-**Толщина при заказе: v17 — 0,8 мм, v16 — 0,6 мм** (в Gerber её нет, задаётся в заказе). Сборка 0,6 мм у JLCPCB — только Standard PCBA:
-Economic принимает 0,8–1,6 мм (jlcpcb.com/capabilities/pcb-assembly-capabilities, 28.11.2026). Расчёты ниже: v17 —
-0,8 мм, Economic; v16 — 0,6 мм, Standard; расчёт 26.11 — для 1,2 мм и Economic, оставлен для сравнения.
+**Толщина при заказе — 0,8 мм.** У донора 0,6 мм; 0,8 мм — ради сборки Economic: она принимает 0,8–1,6 мм, для 0,6 мм
+у JLCPCB только Standard (jlcpcb.com/capabilities/pcb-assembly-capabilities, 28.11.2026; расчёты ниже).
 
-Исходники: проект EasyEDA — `hardware/easyeda/UlpanIR.epro2` (29.11.2026, v16: схема, PCB1 и копии прежних разводок),
-схема в PDF/SVG/PNG и список соединений — `hardware/schematic/UlpanIR_schematic_easyeda.*`,
-`hardware/schematic/UlpanIR_netlist.enet`.
+**Видов Extended-деталей в v0.1 — 10** (список — `../components.md` §9); в v17 было 4. В расчёте v17 доплата за 4 вида Extended — 12,36 $ (по 3,09 $ за вид);
+гипотеза: 10 видов — около 30 $, для v0.1 цену пересчитать на сайте.
+
+Исходники: проект EasyEDA — `hardware/easyeda/UlpanIR.epro2` (30.11.2026: Board1 = Schematic1 +
+`PCB1_FINAL_BY_@iabolshenemogu`, а также рабочая PCB1 и копии прежних разводок), схема в PDF/SVG/PNG и список
+соединений — `hardware/schematic/UlpanIR_schematic_easyeda.*`, `hardware/schematic/UlpanIR_netlist.enet`.
 
 ## Расчёт JLCPCB под ключ, 5 плат — v17, 0,8 мм (29.11.2026, калькулятор сайта, без заказа)
 

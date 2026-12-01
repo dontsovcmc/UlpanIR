@@ -1,4 +1,4 @@
-// Напряжение VBAT_SW (J1.5) после ключа Q1 и порог «включён» (design §6).
+// Напряжение VBAT_SW (J1.8) после ключа Q3 и порог «включён» (design §6).
 #pragma once
 #include <stdint.h>
 
