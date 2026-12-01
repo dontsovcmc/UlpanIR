@@ -20,7 +20,7 @@ constexpr uint32_t FLASH_MAX_LEN = 256 * 1024;
 constexpr uint32_t FLASH_IDLE_MS = 2000;      // обрыв приёма образа
 constexpr uint32_t BLE_DEFAULT_MS = 10000;
 constexpr uint32_t BLE_MAX_MS = 60000;
-// Гипотеза: C8 22 мкФ заряжается через Q3 и МК стартует быстрее 50 мс после нажатия A.
+// Гипотеза: C4 22 мкФ заряжается через Q3 и МК стартует быстрее 50 мс после нажатия A.
 constexpr uint32_t SESSION_POWER_MS = 50;
 
 // Приём ИК включён командой `#ir on`; события выводит задача «поток» (design §8).
