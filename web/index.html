@@ -135,8 +135,16 @@
   button:disabled { opacity: .35; cursor: not-allowed; }
 
   /* firmware update: below everything, it is needed rarely */
-  .fw { max-width: 720px; margin: 12px auto 36px; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 22px 24px 24px; }
-  .fw h2 { font: 500 18px/1.2 var(--display); letter-spacing: -.01em; margin: 0 0 10px; }
+  .fw { max-width: 720px; margin: 12px auto 36px; text-align: center; }
+  .fw summary { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px; border: 1px solid var(--hair); border-radius: 999px;
+    background: var(--panel); color: var(--steel); font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; user-select: none; }
+  .fw summary::-webkit-details-marker { display: none; }
+  .fw summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+  .fw[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+  .fw summary:hover, .fw[open] summary { color: var(--ink); border-color: var(--steel); }
+  .fw summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .fw-body { margin-top: 14px; text-align: left; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 22px 24px 24px; }
   .fw p { margin: 0 0 10px; }
   .fw-how, #fwNotes { color: var(--steel); font-size: 15px; }
   #fwNotes { white-space: pre-wrap; }
@@ -280,15 +288,18 @@
     </fieldset>
   </form>
 
-  <section class="fw" id="fwCard">
-    <h2 data-i18n="fwTitle">Firmware update</h2>
-    <p class="fw-how" data-i18n="fwHow"></p>
-    <p id="fwLatest"></p>
-    <p id="fwNotes" hidden></p>
-    <progress id="fwProgress" max="100" value="0" hidden></progress>
-    <p id="fwMsg" role="status"></p>
-    <button class="primary" id="fwUpdate" data-i18n="fwUpdate" disabled>Update firmware</button>
-  </section>
+  <!-- needed rarely: closed until the teacher opens it -->
+  <details class="fw" id="fwCard">
+    <summary><span data-i18n="fwTitle">Firmware update</span></summary>
+    <div class="fw-body">
+      <p class="fw-how" data-i18n="fwHow"></p>
+      <p id="fwLatest"></p>
+      <p id="fwNotes" hidden></p>
+      <progress id="fwProgress" max="100" value="0" hidden></progress>
+      <p id="fwMsg" role="status"></p>
+      <button class="primary" id="fwUpdate" data-i18n="fwUpdate" disabled>Update firmware</button>
+    </div>
+  </details>
 
   <footer><span id="device"></span><span data-i18n="footer"></span></footer>
 </div>
