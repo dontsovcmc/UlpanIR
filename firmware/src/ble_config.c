@@ -19,6 +19,7 @@
 #define EVT_BLINK   0x0002
 #define EVT_TIMEOUT 0x0004
 #define EVT_RESTART 0x0008
+#define EVT_OFF     0x0010
 
 #define TIMEOUT_MS  60000
 #define ERR_REJECTED 0x80 /* the only error the page gets; the reason is in the log */
@@ -106,6 +107,11 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
     touch();
     if (offset > 0) return ATT_ERR_ATTR_NOT_LONG;
     if (is_uuid(a, uuid_ping)) {
+        if (proto_ping_off(val, len)) { /* the page's "Disconnect": after the write response, like `end` */
+            LOG("ble: page asked to end the config mode");
+            tmos_start_task(task_id, EVT_OFF, MS1_TO_SYSTEM_TIME(RESTART_MS));
+            return SUCCESS;
+        }
         LOG("ble: ping");
         return SUCCESS;
     }
@@ -236,6 +242,11 @@ static tmosEvents process_event(tmosTaskID id, tmosEvents events) {
         LOG("config mode: %u s without commands, switching off", TIMEOUT_MS / 1000);
         switch_off();
         return events ^ EVT_TIMEOUT;
+    }
+    if (events & EVT_OFF) {
+        LOG("config mode: ended by the page, switching off");
+        switch_off();
+        return events ^ EVT_OFF;
     }
     if (events & EVT_RESTART) { /* new image staged: the next start runs it once, then it confirms itself */
         LOG("config mode: firmware updated, switching off; next start runs the new slot");

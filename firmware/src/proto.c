@@ -58,6 +58,8 @@ void proto_adv_name(const uint8_t mac[6], char out[PROTO_NAME_LEN + 1]) {
     out[12] = 0;
 }
 
+bool proto_ping_off(const uint8_t *buf, size_t len) { return len == 1 && buf[0] == PROTO_PING_OFF; }
+
 uint16_t proto_vbat_mv(uint16_t adc) {
     uint32_t v = (uint32_t)adc * 1050u / 512u;
     return v > 3150u ? (uint16_t)(v - 3150u) : 0;

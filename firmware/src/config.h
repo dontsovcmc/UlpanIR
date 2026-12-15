@@ -9,7 +9,7 @@
 /* Firmware version reported by the BLE `status` characteristic. */
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 0
+#define FW_VERSION_PATCH 1
 
 /* make TEST_CODES=1: on a clean chip (no valid settings in flash) use these codes instead of
  * "not assigned", so the IR checks of add-ir-nec-transmit can be done before BLE works.

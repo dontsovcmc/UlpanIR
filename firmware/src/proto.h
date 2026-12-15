@@ -29,6 +29,10 @@ void proto_config_read(const settings_t *work, uint8_t out[SETTINGS_BLOCK_LEN]);
 void proto_status(uint16_t battery_mv, uint8_t active_slot, uint8_t out[PROTO_STATUS_LEN]);
 /* test write: 1 byte (button) or 16 bytes (button + block v2); fills *code to send, stores nothing. */
 const char *proto_test_write(const uint8_t *buf, size_t len, const settings_t *work, button_code_t *code);
+/* ping write: 1 byte PROTO_PING_OFF ends the config mode (the page's "Disconnect"); anything else only
+ * extends it by 60 s. */
+#define PROTO_PING_OFF 0x01
+bool proto_ping_off(const uint8_t *buf, size_t len);
 /* Advertised name from the BLE address (stored least significant byte first). */
 void proto_adv_name(const uint8_t mac[6], char out[PROTO_NAME_LEN + 1]);
 /* Internal VBAT channel at -12 dB gain -> millivolts: V = (adc / 512 - 3) * 1.05 V. */

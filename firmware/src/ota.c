@@ -50,11 +50,12 @@ static const char *data(ota_t *o, const uint8_t *buf, size_t len) {
     memset(w, 0xFF, sizeof(o->buf));
     memcpy(w, buf + OTA_DATA_HDR, n);
     bool head = o->received == 0;
-    if (head) { /* keep the first word for `end`; in flash it stays erased (0xFFFFFFFF) */
-        o->first = w[0];
-        w[0] = 0xFFFFFFFFu;
-    }
-    if (o->fl->write(base + o->received, w, padded) != 0) {
+    /* The first word is kept for `end` and not programmed here at all: in flash it stays erased (0xFFFFFFFF).
+     * Writing 0xFFFFFFFF now and the value at `end` programs the word twice, and CH592 flash does not take that:
+     * a bit stayed unprogrammed (board v0.1, 15.12.2026). Every word is programmed once after its erase. */
+    uint32_t skip = head ? 4 : 0;
+    if (head) o->first = w[0];
+    if (padded > skip && o->fl->write(base + o->received + skip, w + skip / 4, padded - skip) != 0) {
         o->open = false;
         return "data: flash write failed";
     }
@@ -82,7 +83,10 @@ static const char *end(ota_t *o, size_t len, uint8_t rec[SLOT_RECORD_LEN], bool 
     o->buf[0] = o->first;
     if (o->fl->write(base, o->buf, 4) != 0) return "end: flash write of the first word failed";
     o->fl->read(base, &check, 4);
-    if (check != o->first) return "end: first word reads back wrong";
+    if (check != o->first) {
+        o->fl->erase(base, OTA_BLOCK); /* a wrong `j` must never run: the slot goes back to empty */
+        return "end: first word reads back wrong";
+    }
     slot_record_pack(o->running, o->slot, rec);
     *staged = true;
     return NULL;

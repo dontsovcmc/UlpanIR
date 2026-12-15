@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
   Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN,
-  OTA, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes,
+  OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 import { DEVICES, findPreset } from '../devices.js';
@@ -21,6 +21,10 @@ const exampleSettings = () => ({
 test('UUIDs match docs/ble_protocol.md', () => {
   assert.equal(UUID.service, 'd5e80001-b2f6-4b31-98c6-7923e11860fc');
   assert.equal(UUID.test, 'd5e80005-b2f6-4b31-98c6-7923e11860fc');
+});
+
+test('ping payloads match docs/ble_protocol.md and firmware/src/proto.h', () => {
+  assert.deepEqual(PING, { KEEP: 0, OFF: 1 });
 });
 
 test('block v2: documented examples, both ways', () => {

@@ -125,6 +125,14 @@ static void test_vbat_mv(void) {
     CHECK(proto_vbat_mv(0) == 0); /* below the range: clamp, no wrap-around */
 }
 
+static void test_ping_off(void) {
+    const uint8_t off[] = {PROTO_PING_OFF}, keep[] = {0x00}, two[] = {PROTO_PING_OFF, 0x00};
+    CHECK(proto_ping_off(off, 1));
+    CHECK(!proto_ping_off(keep, 1)); /* the page's 30 s ping */
+    CHECK(!proto_ping_off(two, 2));
+    CHECK(!proto_ping_off(off, 0));
+}
+
 int main(void) {
     test_uuid_le();
     test_config_write_ok();
@@ -135,6 +143,7 @@ int main(void) {
     test_test_write();
     test_adv_name();
     test_vbat_mv();
+    test_ping_off();
     if (fails) {
         printf("test_proto: %d failure(s)\n", fails);
         return 1;
