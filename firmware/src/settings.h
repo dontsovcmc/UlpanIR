@@ -22,6 +22,7 @@ typedef struct {
     bool extended; /* 16-bit NEC address */
     uint16_t address;
     uint8_t command;
+    bool panasonic; /* Panasonic 48-bit frame: address = (device << 8) | subdevice, command = function */
 } button_code_t;
 
 typedef struct {

@@ -8,7 +8,7 @@
 
 /* Firmware version reported by the BLE `status` characteristic. */
 #define FW_VERSION_MAJOR 0
-#define FW_VERSION_MINOR 2
+#define FW_VERSION_MINOR 3
 #define FW_VERSION_PATCH 0
 
 /* make TEST_CODES=1: on a clean chip (no valid settings in flash) use these codes instead of

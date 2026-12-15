@@ -21,7 +21,7 @@ export const DEVICE_REJECTED = 0x80;
 
 /** Defaults of a clean remote: nothing assigned, 3 frames/s, full frame. */
 export function defaults() {
-  const none = { assigned: false, extended: false, address: 0, command: 0 };
+  const none = { assigned: false, extended: false, address: 0, command: 0, panasonic: false };
   return { a: { ...none }, b: { ...none }, repeatHz: 3, repeatMode: 0 };
 }
 
@@ -31,7 +31,8 @@ export function validate(s) {
     const c = s[k], params = { button: k.toUpperCase() };
     if (!c.assigned) continue;
     if (!Number.isInteger(c.address) || !Number.isInteger(c.command)) return { key: 'errHex', params };
-    if (!c.extended && c.address > 0xff) return { key: 'errAddress8', params };
+    if (c.panasonic && c.extended) return { key: 'errPanasonicExtended', params };
+    if (!c.extended && !c.panasonic && c.address > 0xff) return { key: 'errAddress8', params };
     if (c.address < 0 || c.address > 0xffff) return { key: 'errAddress16', params };
     if (c.command < 0 || c.command > 0xff) return { key: 'errCommand', params };
   }
@@ -42,7 +43,7 @@ export function validate(s) {
 }
 
 function encodeButton(c, out, off) {
-  out[off] = (c.assigned ? 1 : 0) | (c.extended ? 2 : 0);
+  out[off] = (c.assigned ? 1 : 0) | (c.extended ? 2 : 0) | (c.panasonic ? 4 : 0);
   out[off + 1] = c.address & 0xff;
   out[off + 2] = (c.address >> 8) & 0xff;
   out[off + 3] = c.command & 0xff;
@@ -64,6 +65,7 @@ function decodeButton(b, off) {
     extended: (b[off] & 2) !== 0,
     address: b[off + 1] | (b[off + 2] << 8),
     command: b[off + 3],
+    panasonic: (b[off] & 4) !== 0,
   };
 }
 
@@ -87,6 +89,13 @@ export function testPayload(button, s) {
   out[0] = button;
   out.set(encodeBlock(s), 1);
   return out;
+}
+
+/** Panasonic 48-bit frame bytes on air (docs/ble_protocol.md): 40 04, device, subdevice, function, their XOR. */
+export function panasonicBytes(c) {
+  if (!c.assigned) return null;
+  const dev = (c.address >> 8) & 0xff, sub = c.address & 0xff, fn = c.command & 0xff;
+  return [0x40, 0x04, dev, sub, fn, dev ^ sub ^ fn];
 }
 
 /** The 4 NEC data bytes sent for a button: address, ~address (or 16-bit address), command, ~command. */

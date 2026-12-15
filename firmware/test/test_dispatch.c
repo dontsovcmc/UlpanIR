@@ -14,8 +14,8 @@ static int fails;
 static settings_t configured(void) {
     settings_t s;
     settings_defaults(&s);
-    s.a = (button_code_t){true, false, 0x32, 0x02};
-    s.b = (button_code_t){true, true, 0x1234, 0x03};
+    s.a = (button_code_t){true, false, 0x32, 0x02, false};
+    s.b = (button_code_t){true, true, 0x1234, 0x03, false};
     return s;
 }
 
@@ -28,13 +28,13 @@ static void test_period(void) {
 
 static void test_assigned(void) {
     settings_t s = configured();
-    out_t o = dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A});
+    out_t o = dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A, false});
     CHECK(o.kind == OUT_FRAME && o.code.address == 0x32 && o.code.command == 0x02 && !o.code.extended);
-    o = dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_B});
+    o = dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_B, false});
     CHECK(o.kind == OUT_FRAME && o.code.address == 0x1234 && o.code.extended);
-    o = dispatch_action(&s, (action_t){ACT_SEND_REPEAT, BTN_B});
+    o = dispatch_action(&s, (action_t){ACT_SEND_REPEAT, BTN_B, false});
     CHECK(o.kind == OUT_REPEAT);
-    o = dispatch_action(&s, (action_t){ACT_NONE, BTN_NONE});
+    o = dispatch_action(&s, (action_t){ACT_NONE, BTN_NONE, false});
     CHECK(o.kind == OUT_NONE);
 }
 
@@ -42,21 +42,33 @@ static void test_unassigned_blinks_per_frame(void) {
     settings_t s;
     settings_defaults(&s); /* clean board: nothing assigned */
     /* every would-be frame gives one blink and no IR: a 100 ms press blinks once, holding blinks at the repeat rate */
-    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A}).kind == OUT_UNASSIGNED);
-    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A}).kind == OUT_UNASSIGNED);
-    CHECK(dispatch_action(&s, (action_t){ACT_SEND_REPEAT, BTN_A}).kind == OUT_UNASSIGNED);
-    CHECK(dispatch_action(&s, (action_t){ACT_NONE, BTN_NONE}).kind == OUT_NONE);
+    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A, false}).kind == OUT_UNASSIGNED);
+    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A, false}).kind == OUT_UNASSIGNED);
+    CHECK(dispatch_action(&s, (action_t){ACT_SEND_REPEAT, BTN_A, false}).kind == OUT_UNASSIGNED);
+    CHECK(dispatch_action(&s, (action_t){ACT_NONE, BTN_NONE, false}).kind == OUT_NONE);
 }
 
 static void test_only_one_assigned(void) {
     settings_t s;
     settings_defaults(&s);
-    s.a = (button_code_t){true, false, 0x10, 0x20};
-    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_B}).kind == OUT_UNASSIGNED);
-    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A}).kind == OUT_FRAME);
+    s.a = (button_code_t){true, false, 0x10, 0x20, false};
+    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_B, false}).kind == OUT_UNASSIGNED);
+    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A, false}).kind == OUT_FRAME);
+}
+
+static void test_panasonic_single_frame(void) {
+    settings_t s;
+    settings_defaults(&s);
+    s.a = (button_code_t){true, false, 0x0100, 0xBC, true};
+    out_t o = dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A, false});
+    CHECK(o.kind == OUT_FRAME && o.code.panasonic);
+    /* held: power is a toggle, no further frames and no NEC repeat code */
+    CHECK(dispatch_action(&s, (action_t){ACT_SEND_FRAME, BTN_A, true}).kind == OUT_NONE);
+    CHECK(dispatch_action(&s, (action_t){ACT_SEND_REPEAT, BTN_A, true}).kind == OUT_NONE);
 }
 
 int main(void) {
+    test_panasonic_single_frame();
     test_period();
     test_assigned();
     test_unassigned_blinks_per_frame();

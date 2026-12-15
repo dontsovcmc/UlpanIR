@@ -9,6 +9,7 @@
 #include "ir_tx.h"
 #include "log.h"
 #include "nec.h"
+#include "panasonic.h"
 #include "power.h"
 #include "remote.h"
 #include "settings_store.h"
@@ -20,6 +21,8 @@ static void send(const out_t *o) {
         nec_encode_repeat(&frame);
     } else if (o->kind == OUT_UNASSIGNED) {
         nec_encode(0, 0, false, &frame); /* only the duration of a full frame is used */
+    } else if (o->code.panasonic) {
+        panasonic_encode(o->code.address, o->code.command, &frame);
     } else {
         nec_encode(o->code.address, o->code.command, o->code.extended, &frame);
     }
@@ -89,13 +92,14 @@ int main(void) {
         }
         out_t o = dispatch_action(&settings, a);
         if (o.kind != OUT_NONE && !ir_tx_busy()) {
-            /* a frame lasts <= 68 ms, below the shortest 100 ms period: busy here means a missed tick */
+            /* a frame lasts <= 89 ms (Panasonic), below the shortest 100 ms period: busy here means a missed tick */
             if (o.kind == OUT_UNASSIGNED)
                 LOG("%lu ms: %c has no code: flash, no IR", now, a.button == BTN_A ? 'A' : 'B');
             else if (o.kind == OUT_REPEAT)
                 LOG("%lu ms: %c NEC repeat", now, a.button == BTN_A ? 'A' : 'B');
             else
-                LOG("%lu ms: %c frame 0x%X/0x%02X", now, a.button == BTN_A ? 'A' : 'B', o.code.address, o.code.command);
+                LOG("%lu ms: %c %s frame 0x%X/0x%02X", now, a.button == BTN_A ? 'A' : 'B', o.code.panasonic ? "Panasonic" : "NEC",
+                    o.code.address, o.code.command);
             send(&o);
         } else if (o.kind != OUT_NONE) {
             LOG("%lu ms: frame skipped, previous one still sending", now);

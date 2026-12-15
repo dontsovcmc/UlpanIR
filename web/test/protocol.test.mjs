@@ -3,15 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, necBytes, hex, parseHex,
-  Session,
+  Session, panasonicBytes,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 
 // Example from docs/ble_protocol.md: A = 0x32/0x02, B = 0x32/0x03, 3 frames/s, full frame.
 const EXAMPLE = [0x01, 0x01, 0x32, 0x00, 0x02, 0x01, 0x32, 0x00, 0x03, 0x03, 0x00];
 const exampleSettings = () => ({
-  a: { assigned: true, extended: false, address: 0x32, command: 0x02 },
-  b: { assigned: true, extended: false, address: 0x32, command: 0x03 },
+  a: { assigned: true, extended: false, address: 0x32, command: 0x02, panasonic: false },
+  b: { assigned: true, extended: false, address: 0x32, command: 0x03, panasonic: false },
   repeatHz: 3,
   repeatMode: 0,
 });
@@ -28,7 +28,7 @@ test('encode: documented example bytes', () => {
 test('decode: example and 16-bit address round trip', () => {
   assert.deepEqual(decodeBlock(Uint8Array.from(EXAMPLE)), exampleSettings());
   const s = defaults();
-  s.a = { assigned: true, extended: true, address: 0xbeef, command: 0x7a };
+  s.a = { assigned: true, extended: true, address: 0xbeef, command: 0x7a, panasonic: false };
   s.repeatHz = 10;
   s.repeatMode = 1;
   const bytes = encodeBlock(s);
@@ -196,4 +196,33 @@ test('session: accelerated timers (debug parameter)', () => {
   s.start(0);
   run(s, 0, 20_000, log);
   assert.deepEqual(log.filter(([a]) => a !== 'ping'), [['warn', 9000], ['disconnect', 15000]]);
+});
+
+// ---- Panasonic (48-bit) and the device list ----
+import { DEVICES, findPreset } from '../devices.js';
+
+test('Panasonic: flag 0x04, block bytes and frame bytes', () => {
+  const s = defaults();
+  s.a = { assigned: true, extended: false, address: 0x0100, command: 0xbc, panasonic: true };
+  const bytes = encodeBlock(s);
+  // same bytes as firmware/test/test_settings.c: flags 05, address 00 01, command BC
+  assert.deepEqual([...bytes.slice(0, 5)], [0x01, 0x05, 0x00, 0x01, 0xbc]);
+  assert.deepEqual(decodeBlock(bytes).a, s.a);
+  assert.deepEqual(panasonicBytes(s.a), [0x40, 0x04, 0x01, 0x00, 0xbc, 0xbd]); // Tasmota: 0x4004 0100 BCBD
+});
+
+test('Panasonic: 16-bit address and Panasonic together are rejected; Panasonic address may exceed 0xFF', () => {
+  const s = exampleSettings();
+  s.a = { assigned: true, extended: false, address: 0x0100, command: 0xbc, panasonic: true };
+  assert.equal(validate(s), null);
+  s.a.extended = true;
+  assert.equal(validate(s).key, 'errPanasonicExtended');
+});
+
+test('device list: the TV preset is found again and NEC with the same numbers is not mistaken for it', () => {
+  const tv = DEVICES.tv.brands.panasonic.models.tzz00000009a.buttons.powerToggle;
+  assert.deepEqual(findPreset({ assigned: true, extended: false, panasonic: true, address: tv.address, command: tv.command }),
+    { type: 'tv', brand: 'panasonic', model: 'tzz00000009a', action: 'powerToggle' });
+  assert.equal(findPreset({ assigned: true, extended: false, panasonic: false, address: 0x0100, command: 0xbc }), null);
+  assert.equal(findPreset({ assigned: true, extended: false, panasonic: false, address: 0x32, command: 0x02 }).action, 'power');
 });

@@ -3,6 +3,7 @@
 
 #define FLAG_ASSIGNED 0x01
 #define FLAG_EXTENDED 0x02
+#define FLAG_PANASONIC 0x04
 
 void settings_defaults(settings_t *s) {
     memset(s, 0, sizeof(*s));
@@ -18,16 +19,18 @@ static void wr16(uint8_t *p, uint16_t v) {
 
 /* Button record: flags u8, address u16, command u8. 8-bit address must fit in a byte. */
 static bool address_ok(const uint8_t *p) {
-    return !(p[0] & FLAG_ASSIGNED) || (p[0] & FLAG_EXTENDED) || rd16(p + 1) <= 0xFF;
+    return !(p[0] & FLAG_ASSIGNED) || (p[0] & (FLAG_EXTENDED | FLAG_PANASONIC)) || rd16(p + 1) <= 0xFF;
 }
 
 static button_code_t decode_button(const uint8_t *p) {
-    button_code_t b = {(p[0] & FLAG_ASSIGNED) != 0, (p[0] & FLAG_EXTENDED) != 0, rd16(p + 1), p[3]};
+    button_code_t b = {(p[0] & FLAG_ASSIGNED) != 0, (p[0] & FLAG_EXTENDED) != 0, rd16(p + 1), p[3],
+                       (p[0] & FLAG_PANASONIC) != 0};
     return b;
 }
 
 static void encode_button(const button_code_t *b, uint8_t *p) {
-    p[0] = (uint8_t)((b->assigned ? FLAG_ASSIGNED : 0) | (b->extended ? FLAG_EXTENDED : 0));
+    p[0] = (uint8_t)((b->assigned ? FLAG_ASSIGNED : 0) | (b->extended ? FLAG_EXTENDED : 0) |
+                     (b->panasonic ? FLAG_PANASONIC : 0));
     wr16(p + 1, b->address);
     p[3] = b->command;
 }
@@ -35,7 +38,9 @@ static void encode_button(const button_code_t *b, uint8_t *p) {
 const char *settings_parse(const uint8_t *buf, size_t len, settings_t *out) {
     if (len != SETTINGS_BLOCK_LEN) return "block length is not 11";
     if (buf[0] != SETTINGS_VERSION) return "block version is not 1";
-    if ((buf[1] | buf[5]) & ~(FLAG_ASSIGNED | FLAG_EXTENDED)) return "unknown flag bits";
+    if ((buf[1] | buf[5]) & ~(FLAG_ASSIGNED | FLAG_EXTENDED | FLAG_PANASONIC)) return "unknown flag bits";
+    if ((buf[1] & FLAG_EXTENDED && buf[1] & FLAG_PANASONIC) || (buf[5] & FLAG_EXTENDED && buf[5] & FLAG_PANASONIC))
+        return "16-bit NEC and Panasonic together";
     if (!address_ok(buf + 1) || !address_ok(buf + 5)) return "8-bit address above 0xFF";
     if (buf[9] < SETTINGS_REPEAT_HZ_MIN || buf[9] > SETTINGS_REPEAT_HZ_MAX) return "repeat_hz not in 1..10";
     if (buf[10] > REPEAT_NEC_CODE) return "repeat_mode not 0 or 1";

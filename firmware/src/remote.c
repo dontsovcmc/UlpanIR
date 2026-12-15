@@ -15,7 +15,7 @@ static void debounce(bool raw, bool *last_raw, bool *deb, uint32_t *changed, uin
 }
 
 action_t remote_tick(remote_t *r, uint32_t now_ms, bool a_down, bool b_down) {
-    action_t act = {ACT_NONE, BTN_NONE};
+    action_t act = {ACT_NONE, BTN_NONE, false};
     debounce(a_down, &r->raw_a, &r->deb_a, &r->changed_a, now_ms, r->cfg.debounce_ms);
     debounce(b_down, &r->raw_b, &r->deb_b, &r->changed_b, now_ms, r->cfg.debounce_ms);
 
@@ -63,6 +63,7 @@ action_t remote_tick(remote_t *r, uint32_t now_ms, bool a_down, bool b_down) {
         r->last_start = now_ms;
         act.kind = r->cfg.nec_repeat ? ACT_SEND_REPEAT : ACT_SEND_FRAME;
         act.button = r->active;
+        act.repeat = true;
     }
     return act;
 }

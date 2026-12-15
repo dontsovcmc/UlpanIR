@@ -68,7 +68,7 @@ static void test_validation(void) {
     CHECK(settings_parse(EXAMPLE, 12, &s) != NULL);
     CHECK(memcmp(&s, &before, sizeof(s)) == 0); /* rejected: output untouched */
     CHECK(parse_mod(0, 2) != NULL);
-    CHECK(parse_mod(1, 0x05) != NULL);
+    CHECK(parse_mod(1, 0x09) != NULL); /* bit 3 is unknown (bit 2 is Panasonic) */
     CHECK(parse_mod(5, 0x81) != NULL);
     CHECK(parse_mod(3, 0x01) != NULL); /* A: address 0x0132 without 16-bit flag */
     CHECK(parse_mod(9, 0) != NULL);
@@ -94,6 +94,8 @@ static void test_crc(void) {
 
 static void test_record(void) {
     settings_t s, out;
+    memset(&s, 0, sizeof(s)); /* the byte compare below must not see uninitialised padding */
+    memset(&out, 0, sizeof(out));
     settings_parse(EXAMPLE, sizeof(EXAMPLE), &s);
     uint8_t rec[SETTINGS_RECORD_LEN], erased[SETTINGS_RECORD_LEN];
     memset(erased, 0xFF, sizeof(erased));
@@ -129,7 +131,26 @@ static void test_record(void) {
     CHECK(!settings_record_unpack(torn, &out) && !out.a.assigned);
 }
 
+static void test_panasonic_flag(void) {
+    /* A = Panasonic power: flags 0x05 (assigned + panasonic), address 0x0100, command 0xBC; B = not assigned */
+    const uint8_t blk[SETTINGS_BLOCK_LEN] = {0x01, 0x05, 0x00, 0x01, 0xBC, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00};
+    settings_t s, t;
+    CHECK(settings_parse(blk, sizeof(blk), &s) == NULL);
+    CHECK(s.a.assigned && s.a.panasonic && !s.a.extended && s.a.address == 0x0100 && s.a.command == 0xBC);
+    uint8_t out[SETTINGS_BLOCK_LEN];
+    settings_serialize(&s, out);
+    CHECK(memcmp(out, blk, sizeof(blk)) == 0);
+    CHECK(settings_parse(out, sizeof(out), &t) == NULL && t.a.panasonic);
+    uint8_t bad[SETTINGS_BLOCK_LEN];
+    memcpy(bad, blk, sizeof(bad));
+    bad[1] = 0x07; /* 16-bit NEC and Panasonic together */
+    CHECK(settings_parse(bad, sizeof(bad), &t) != NULL);
+    bad[1] = 0x09; /* unknown bit 3 */
+    CHECK(settings_parse(bad, sizeof(bad), &t) != NULL);
+}
+
 int main(void) {
+    test_panasonic_flag();
     test_defaults();
     test_parse_example();
     test_roundtrip_extended();

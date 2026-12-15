@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define NEC_MAX_DURATIONS 67 /* lead mark+space, 32 bits x (mark+space), stop mark */
+#define NEC_MAX_DURATIONS 99 /* Panasonic: lead mark+space, 48 bits x (mark+space), stop mark (NEC needs 67) */
 
 typedef struct {
     uint16_t half_us[NEC_MAX_DURATIONS];

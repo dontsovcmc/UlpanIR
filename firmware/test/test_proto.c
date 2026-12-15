@@ -76,7 +76,7 @@ static void test_config_read(void) {
 static void test_status(void) {
     uint8_t out[PROTO_STATUS_LEN];
     proto_status(2873, out);
-    CHECK(out[0] == 1 && out[1] == 0 && out[2] == 2 && out[3] == 0); /* proto 1, fw 0.2.0 */
+    CHECK(out[0] == 1 && out[1] == 0 && out[2] == 3 && out[3] == 0); /* proto 1, fw 0.3.0 */
     CHECK(out[4] == (2873 & 0xFF) && out[5] == (2873 >> 8));
 }
 

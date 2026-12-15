@@ -13,7 +13,7 @@ typedef enum {
     ACT_STOP,   /* both buttons down while sending: abort the frame in progress */
     ACT_CONFIG, /* both buttons held config_hold_ms: enter the BLE config mode */
 } action_kind_t;
-typedef struct { action_kind_t kind; button_t button; } action_t;
+typedef struct { action_kind_t kind; button_t button; bool repeat; /* a tick while held, not the first press */ } action_t;
 
 typedef struct {
     uint16_t period_ms;  /* repeat period while held (333 = 3 frames/s) */
