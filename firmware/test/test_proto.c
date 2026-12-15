@@ -1,5 +1,6 @@
 /* Host tests: BLE characteristic logic of docs/ble_protocol.md (config, status, test, name, VBAT). */
 #include "proto.h"
+#include "config.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -77,9 +78,11 @@ static void test_config_read(void) {
 
 static void test_status(void) {
     uint8_t out[PROTO_STATUS_LEN];
-    proto_status(2873, out);
-    CHECK(out[0] == 1 && out[1] == 0 && out[2] == 4 && out[3] == 0); /* proto 1, fw 0.4.0 */
+    proto_status(2873, 1, out);
+    CHECK(PROTO_STATUS_LEN == 7);
+    CHECK(out[0] == 1 && out[1] == FW_VERSION_MAJOR && out[2] == FW_VERSION_MINOR && out[3] == FW_VERSION_PATCH);
     CHECK(out[4] == (2873 & 0xFF) && out[5] == (2873 >> 8));
+    CHECK(out[6] == 1); /* running from slot B */
 }
 
 static void test_test_write(void) {

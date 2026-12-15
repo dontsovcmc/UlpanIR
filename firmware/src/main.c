@@ -13,6 +13,7 @@
 #include "remote.h"
 #include "settings_store.h"
 #include "toggle_store.h"
+#include "slot_store.h"
 
 static ir_frame_t frame;
 static bool toggle; /* RC5/RC6 toggle bit of the current press */
@@ -67,6 +68,9 @@ int main(void) {
     settings_t settings;
     bool stored = settings_load(&settings);
     LOG("boot: UlpanIR fw %d.%d.%d", FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_VERSION_PATCH);
+    /* Started: confirm this slot as the active one, before IR and radio (add-web-fw-update, design.md
+     * decision 3). Writes DataFlash only on the first start after an update or after flashing by cable. */
+    slot_confirm_running();
 #if defined(TEST_CODES) && TEST_CODES
     if (!settings.a.assigned && !settings.b.assigned) {
         settings.a = (button_code_t){true, IRP_NEC, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND};

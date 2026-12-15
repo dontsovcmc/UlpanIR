@@ -1,5 +1,8 @@
 # Publishes web/ to GitHub Pages on every push to main that touches it: the configuration page and the stand
 # flashing page web/stand/ with the stand image built by PlatformIO (make -C stand web).
+# Also web/fw/: the remote firmware of the latest GitHub Release (latest.json + slot images) for the update page —
+# the browser cannot download release assets from github.com (no CORS), so they are served from Pages.
+# release.yml starts this workflow after each release.
 name: pages
 on:
   push:
@@ -34,6 +37,27 @@ jobs:
           key: pio-${{ hashFiles('stand/platformio.ini') }}
       - run: pip install platformio==6.2.0
       - run: make -C stand web PIO=pio
+      - name: Remote firmware of the latest release -> web/fw/
+        # The newest full (not pre-, not draft) release that carries latest.json: other releases (board files,
+        # documents) are skipped. Never fails the deploy: without firmware the page says releases are unavailable.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --exclude-drafts --exclude-pre-releases \
+                   --json tagName -q '.[].tagName')
+          for tag in $tags; do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -qx latest.json; then
+              if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir web/fw \
+                   --pattern latest.json --pattern 'ulpanir-*-slot?.bin'; then
+                echo "web/fw/ from release $tag"; ls -l web/fw; exit 0
+              fi
+              echo "::warning::release $tag: download failed"
+              rm -rf web/fw
+            fi
+          done
+          echo "::warning::no release with latest.json: the update page will say releases are unavailable"
+          exit 0
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

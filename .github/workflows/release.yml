@@ -1,0 +1,59 @@
+# Firmware release of the remote (openspec/changes/add-web-fw-update). On a tag v<major>.<minor>.<patch>, annotated,
+# whose message is the release notes:
+#   make test, make release (version must equal src/config.h), GitHub Release with the slot images, the full image,
+#   .sha256 and latest.json, then pages.yml publishes them in web/fw/ for the update page.
+# A tag with a suffix (v0.4.1-rc1) makes a pre-release: it is not published on the page (gh release download takes
+# the latest full release) — try it locally with `make -C firmware web-fw`.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write  # create the release
+  actions: write   # start pages.yml (a release made with GITHUB_TOKEN does not trigger other workflows)
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    env:
+      XPACK: xpack-riscv-none-elf-gcc-15.2.0-1
+      XPACK_URL: https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v15.2.0-1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version and notes from the tag
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          v="${GITHUB_REF_NAME#v}"
+          echo "FW_VERSION=${v%%-*}" >> "$GITHUB_ENV"
+          case "$GITHUB_REF_NAME" in *-*) echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV";; esac
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - uses: actions/cache@v4
+        with:
+          path: ~/xpack
+          key: ${{ env.XPACK }}-linux-x64
+      - name: Toolchain (same xPack version as on the Mac, firmware/README.md)
+        run: |
+          if [ ! -x "$HOME/xpack/$XPACK/bin/riscv-none-elf-gcc" ]; then
+            mkdir -p ~/xpack && cd ~/xpack
+            curl -fsSLO "$XPACK_URL/$XPACK-linux-x64.tar.gz"
+            curl -fsSLO "$XPACK_URL/$XPACK-linux-x64.tar.gz.sha"
+            sha256sum -c "$XPACK-linux-x64.tar.gz.sha"
+            tar xzf "$XPACK-linux-x64.tar.gz"
+          fi
+      - run: make -C firmware test
+      - run: >-
+          make -C firmware release TOOLCHAIN="$HOME/xpack/$XPACK/bin/riscv-none-elf-"
+          VERSION="$FW_VERSION" NOTES="$RUNNER_TEMP/notes.md"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" firmware/build/release/*
+          --title "UlpanIR $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" $PRERELEASE
+      - name: Publish on the update page
+        if: env.PRERELEASE == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

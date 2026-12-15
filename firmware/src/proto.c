@@ -22,13 +22,14 @@ const char *proto_config_write(const uint8_t *buf, size_t len, settings_t *work,
 
 void proto_config_read(const settings_t *work, uint8_t out[SETTINGS_BLOCK_LEN]) { settings_serialize(work, out); }
 
-void proto_status(uint16_t battery_mv, uint8_t out[PROTO_STATUS_LEN]) {
+void proto_status(uint16_t battery_mv, uint8_t active_slot, uint8_t out[PROTO_STATUS_LEN]) {
     out[0] = PROTO_VERSION;
     out[1] = FW_VERSION_MAJOR;
     out[2] = FW_VERSION_MINOR;
     out[3] = FW_VERSION_PATCH;
     out[4] = (uint8_t)battery_mv;
     out[5] = (uint8_t)(battery_mv >> 8);
+    out[6] = active_slot;
 }
 
 const char *proto_test_write(const uint8_t *buf, size_t len, const settings_t *work, button_code_t *code) {

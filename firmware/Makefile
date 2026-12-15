@@ -1,9 +1,13 @@
 # Target build for WCH CH592F with xPack riscv-none-elf-gcc (no MounRiver Studio).
-#   make                      -> build/ulpanir/remote.{elf,hex,bin}
+#   make                      -> build/ulpanir/remote.{bin,hex}: full flash image from 0x0 = bootloader + slot A,
+#                                0xFF up to 0x39000 (erases the first block of slot B)
+#                                (also boot.bin, remote-A.bin, remote-B.bin; layout in src/slot.h)
 #   make BOARD=weact APP=blink
 #   make LOG=0                -> without the UART log (src/log.h)
 #   make TEST_CODES=1          -> clean chip uses test codes 0x32/0x02, 0x32/0x03 (IR checks before BLE)
 #   make test                 -> host unit tests (no hardware)
+#   make release              -> build/release/: slot images, full image, .sha256, latest.json (tools/release.py)
+#   make web-fw               -> release files copied to ../web/fw/ to try the update page locally
 #   make flash-isp            -> USB bootloader (wchisp), board held in BOOT
 #   make flash-link           -> WCH-LinkE over SWD (wlink)
 #   make stand-fw             -> build the stand firmware with PlatformIO and flash the ESP32-C6 Super Mini over USB
@@ -29,18 +33,21 @@ BOARD_DEF = $(if $(filter ulpanir,$(BOARD)),BOARD_ULPANIR,$(if $(filter weact,$(
 
 BLE = $(SDK)/BLE
 BLE_INC = -I$(BLE)/LIB -I$(BLE)/HAL/include
-BLE_DEFS = -DBLE_SNV=0 -DCLK_OSC32K=1   # no bonding storage; internal 32 kHz RC (no 32 kHz crystal on our PCB)
+# no bonding storage; internal 32 kHz RC (no 32 kHz crystal on our PCB); ATT MTU up to 247 for the OTA chunks
+# (as in the SDK example BLE/BackupUpgrade_OTA)
+BLE_DEFS = -DBLE_SNV=0 -DCLK_OSC32K=1 -DBLE_BUFF_MAX_LEN=251
 
 ARCH    = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -mno-save-restore
 CFLAGS  = $(ARCH) -Os -std=gnu11 -Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections -fno-common \
           -D$(BOARD_DEF) -DTEST_CODES=$(TEST_CODES) $(LOG_DEF) -DINT_SOFT $(BLE_DEFS) -Isrc -I$(SDK)/StdPeriphDriver/inc -I$(SDK)/RVMSIS $(BLE_INC)
 SDKFLAGS = $(ARCH) -Os -std=gnu11 -w -ffunction-sections -fdata-sections -fno-common -DINT_SOFT $(LOG_DEF) $(BLE_DEFS) \
           -I$(SDK)/StdPeriphDriver/inc -I$(SDK)/RVMSIS $(BLE_INC)
-LDFLAGS = $(ARCH) -T $(SDK)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(APP).map \
-          --specs=nano.specs --specs=nosys.specs -L$(SDK)/StdPeriphDriver -Wl,--print-memory-usage
+LDFLAGS = $(ARCH) -nostartfiles -Wl,--gc-sections --specs=nano.specs --specs=nosys.specs -L$(SDK)/StdPeriphDriver \
+          -Lld -Wl,--print-memory-usage
 
 ifeq ($(APP),remote)
-APP_SRC = src/main.c src/ir_frame.c src/ir_protocols.c src/ir_encode.c src/toggle_log.c src/toggle_store.c src/remote.c src/ir_timing.c src/ir_tx.c src/settings.c src/settings_store.c src/dispatch.c src/proto.c src/ble_config.c src/log.c src/battery.c src/power.c
+APP_SRC = src/main.c src/ir_frame.c src/ir_protocols.c src/ir_encode.c src/toggle_log.c src/toggle_store.c src/remote.c src/ir_timing.c src/ir_tx.c src/settings.c src/settings_store.c src/dispatch.c src/proto.c src/ble_config.c src/log.c src/battery.c src/power.c \
+          src/slot.c src/slot_store.c src/ota.c src/sha256.c
 else ifeq ($(APP),blink)
 APP_SRC = src/blink.c
 else
@@ -64,8 +71,48 @@ LIBS = -lISP592
 endif
 OUT = $(BUILD)/$(APP)
 
+ifeq ($(APP),remote)
+# Application linked twice: for slot A and for slot B (code is not position independent, design.md decision 2).
+# remote.bin is what the cable writes from address 0: bootloader padded to 16 KB + slot A.
+BOOT_OBJ = $(BUILD)/boot/boot.o $(BUILD)/$(APP)/slot.o $(BUILD)/$(APP)/settings.o $(BUILD)/sdk/startup.o \
+           $(BUILD)/sdk/StdPeriphDriver/CH59x_sys.o
+
+all: $(OUT).bin $(OUT).hex $(OUT)-B.bin
+	@$(SIZE) $(BUILD)/boot.elf $(OUT)-A.elf $(OUT)-B.elf
+
+$(BUILD)/boot/%.o: boot/%.c src/slot.h Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD)/boot.elf: $(BOOT_OBJ) ld/boot.ld ld/sections.ld
+	$(CC) $(LDFLAGS) -T boot.ld -Wl,-Map=$(BUILD)/boot.map $(BOOT_OBJ) -o $@ -lISP592
+# Only the flash sections: an empty .data keeps its RAM address as load address and objcopy would pad up to it.
+# So the bootloader must not have initialised data (checked here).
+$(BUILD)/boot-pad.bin: $(BUILD)/boot.elf
+	@$(SIZE) -A $< | awk '$$1 == ".data" && $$2 != 0 { print "boot: .data must be empty"; exit 1 }'
+	$(OBJCOPY) -O binary -j .init -j .highcode -j .text -j .fini --gap-fill 0xff --pad-to 0x4000 $< $@
+$(OUT)-%.elf: $(APP_OBJ) $(SDK_OBJ) ld/slot%.ld ld/sections.ld
+	$(CC) $(LDFLAGS) -T slot$*.ld -Wl,-Map=$(OUT)-$*.map $(APP_OBJ) $(SDK_OBJ) -o $@ $(LIBS)
+$(OUT)-%.bin: $(OUT)-%.elf
+	$(OBJCOPY) -O binary $< $@
+# Padded with 0xFF over the first 4 KB block of slot B (to 0x39000): flashing by cable erases B's first word, so the
+# bootloader cannot start an older image left in B by an update over the air (the slot record may say B) -> A runs
+# and confirms itself.
+$(OUT).bin: $(BUILD)/boot-pad.bin $(OUT)-A.bin
+	cat $^ > $@.tmp
+	$(OBJCOPY) -I binary -O binary --gap-fill 0xff --pad-to 0x39000 $@.tmp $@
+	rm -f $@.tmp
+$(OUT).hex: $(OUT).bin
+	$(OBJCOPY) -I binary -O ihex $< $@
+else
 all: $(OUT).hex $(OUT).bin
 	@$(SIZE) $(OUT).elf
+$(OUT).elf: $(APP_OBJ) $(SDK_OBJ)
+	$(CC) $(LDFLAGS) -T $(CURDIR)/$(SDK)/Ld/Link.ld -Wl,-Map=$(OUT).map $^ -o $@ $(LIBS)
+$(OUT).hex: $(OUT).elf
+	$(OBJCOPY) -O ihex $< $@
+$(OUT).bin: $(OUT).elf
+	$(OBJCOPY) -O binary $< $@
+endif
 
 $(BUILD)/$(APP)/%.o: src/%.c $(wildcard src/*.h) Makefile
 	@mkdir -p $(dir $@)
@@ -79,15 +126,21 @@ $(BUILD)/sdk/startup.o: $(SDK)/Startup/startup_CH592.S
 $(BUILD)/sdk/ble_task_scheduler.o: $(BLE)/LIB/ble_task_scheduler.S
 	@mkdir -p $(dir $@)
 	$(CC) $(ARCH) -x assembler-with-cpp -c $< -o $@
-$(OUT).elf: $(APP_OBJ) $(SDK_OBJ)
-	$(CC) $(LDFLAGS) $^ -o $@ $(LIBS)
-$(OUT).hex: $(OUT).elf
-	$(OBJCOPY) -O ihex $< $@
-$(OUT).bin: $(OUT).elf
-	$(OBJCOPY) -O binary $< $@
 
 test:
 	$(MAKE) -C test
+
+# Release files for the update page: always our board, built as `make` builds it (CI: .github/workflows/release.yml).
+# VERSION (optional) must match src/config.h; NOTES (optional) is a file with the release notes.
+RELEASE_DIR = build/release
+release:
+	$(MAKE) BOARD=ulpanir APP=remote TEST_CODES=0 LOG=1 all
+	rm -rf $(RELEASE_DIR)
+	python3 tools/release.py --build build/ulpanir --out $(RELEASE_DIR) $(if $(VERSION),--version $(VERSION)) \
+	  $(if $(NOTES),--notes $(NOTES))
+web-fw: release
+	mkdir -p ../web/fw
+	cp $(RELEASE_DIR)/* ../web/fw/
 
 flash-isp: $(OUT).bin
 	$(WCHISP) flash $(OUT).bin
@@ -105,4 +158,5 @@ stand: $(OUT).bin
 clean:
 	rm -rf build
 	$(MAKE) -C test clean
-.PHONY: all test flash-isp flash-link stand-fw stand-flash stand clean
+.SECONDARY:
+.PHONY: all test release web-fw flash-isp flash-link stand-fw stand-flash stand clean

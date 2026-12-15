@@ -8,6 +8,7 @@ export const UUID = {
   status: uuid(3),
   ping: uuid(4),
   test: uuid(5),
+  ota: uuid(6), // firmware update, firmware 0.5.0 and later
 };
 
 export const BLOCK_LEN = 15;
@@ -99,10 +100,14 @@ export function decodeBlock(bytes) {
   return { a: decodeButton(b, 1), b: decodeButton(b, 1 + BUTTON_LEN) };
 }
 
+/** activeSlot: 0 (A) or 1 (B) from firmware 0.5.0; null for older firmware (6 bytes, no update over the air). */
 export function decodeStatus(bytes) {
   const b = bytes instanceof DataView ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : bytes;
   if (b.length < 6) throw new Error('errStatusLength');
-  return { proto: b[0], firmware: `${b[1]}.${b[2]}.${b[3]}`, batteryV: (b[4] | (b[5] << 8)) / 1000 };
+  return {
+    proto: b[0], firmware: `${b[1]}.${b[2]}.${b[3]}`, batteryV: (b[4] | (b[5] << 8)) / 1000,
+    activeSlot: b.length >= 7 && b[6] <= 1 ? b[6] : null,
+  };
 }
 
 /** `test` payload: button (0 = A, 1 = B) + the block from the form, so an unsaved code can be checked. */
@@ -164,3 +169,90 @@ export class Session {
     return null;
   }
 }
+
+// ---- firmware update (docs/ble_protocol.md, `ota`; openspec/changes/add-web-fw-update) ----
+
+export const OTA = {
+  begin: 0x01, data: 0x02, end: 0x03,
+  chunk: 236,           // 3 + 5 + 236 = 244 bytes fit ATT MTU 247; a multiple of 4 as the remote wants
+  chunkSmall: 12,       // fallback when the first big chunk is refused (MTU stayed 23): 3 + 5 + 12 <= 23, slow
+  slotSize: 208 * 1024, // firmware/src/slot.h
+  minBatteryMv: 2700,   // owner's decision 15.12.2026: no update below 2.7 V
+};
+export const SLOT_NAMES = ['A', 'B'];
+
+/** -1, 0, 1 for versions "major.minor.patch". */
+export function compareVersions(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+const isSha = (x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x);
+
+/** Checks fw/latest.json (firmware/tools/release.py); throws Error('errLatest') if it is not usable. */
+export function parseLatest(json) {
+  const ok = json && /^\d+\.\d+\.\d+$/.test(json.version) && json.slots &&
+    SLOT_NAMES.every((n) => {
+      const e = json.slots[n];
+      return e && typeof e.file === 'string' && /^[\w.-]+$/.test(e.file) && Number.isInteger(e.size) &&
+        e.size > 0 && e.size <= OTA.slotSize && isSha(e.sha256);
+    });
+  if (!ok) throw new Error('errLatest');
+  return { version: json.version, notes: typeof json.notes === 'string' ? json.notes : '', slots: json.slots };
+}
+
+/**
+ * What the update block shows. state: 'noRelease' (latest.json not loaded), 'noOta' (firmware before 0.5.0),
+ * 'upToDate', 'lowBattery', 'available'. For 'available' (and 'lowBattery'): the slot to write — the one the
+ * remote does not run from — and its image from latest.json.
+ */
+export function updatePlan(status, latest) {
+  if (!latest) return { state: 'noRelease' };
+  if (!status || status.activeSlot === null || status.activeSlot === undefined) return { state: 'noOta' };
+  if (compareVersions(latest.version, status.firmware) <= 0) return { state: 'upToDate' };
+  const slot = status.activeSlot === 0 ? 1 : 0, name = SLOT_NAMES[slot];
+  const plan = { slot, slotName: name, ...latest.slots[name] };
+  plan.state = Math.round(status.batteryV * 1000) < OTA.minBatteryMv ? 'lowBattery' : 'available';
+  return plan;
+}
+
+export function hexToBytes(h) {
+  const out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(2 * i, 2), 16);
+  return out;
+}
+
+/** SHA-256 of an image as lowercase hex (Web Crypto: browsers on HTTPS/localhost, Node 18+). */
+export async function sha256Hex(bytes) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(d, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+const le32 = (out, off, v) => { out[off] = v & 0xff; out[off + 1] = (v >>> 8) & 0xff; out[off + 2] = (v >>> 16) & 0xff; out[off + 3] = (v >>> 24) & 0xff; };
+
+export function otaBegin(slot, size, sha256) {
+  const out = new Uint8Array(38);
+  out[0] = OTA.begin;
+  out[1] = slot;
+  le32(out, 2, size);
+  out.set(typeof sha256 === 'string' ? hexToBytes(sha256) : sha256, 6);
+  return out;
+}
+
+/** `data` commands for the whole image: { offset, payload } in order. */
+export function* otaChunks(image, chunk = OTA.chunk) {
+  for (let off = 0; off < image.length; off += chunk) {
+    const part = image.subarray(off, Math.min(off + chunk, image.length));
+    const payload = new Uint8Array(5 + part.length);
+    payload[0] = OTA.data;
+    le32(payload, 1, off);
+    payload.set(part, 5);
+    yield { offset: off, payload };
+  }
+}
+
+export const otaEnd = () => Uint8Array.of(OTA.end);
