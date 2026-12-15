@@ -6,7 +6,7 @@
 
 #define PROTO_VERSION    1
 #define PROTO_STATUS_LEN 6
-#define PROTO_NAME_LEN   14 /* "IR-Remote-XXXX" */
+#define PROTO_NAME_LEN   12 /* "UlpanIR_XXXX" */
 
 typedef enum {
     PROTO_UUID_SERVICE = 1,

@@ -108,7 +108,7 @@ static void test_adv_name(void) {
     const uint8_t mac[6] = {0xCD, 0xAB, 0x44, 0x33, 0x22, 0x11};
     char name[PROTO_NAME_LEN + 1];
     proto_adv_name(mac, name);
-    CHECK(strcmp(name, "IR-Remote-ABCD") == 0);
+    CHECK(strcmp(name, "UlpanIR_ABCD") == 0);
 }
 
 static void test_vbat_mv(void) {

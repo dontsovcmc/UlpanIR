@@ -49,12 +49,12 @@ const char *proto_test_write(const uint8_t *buf, size_t len, const settings_t *w
 
 void proto_adv_name(const uint8_t mac[6], char out[PROTO_NAME_LEN + 1]) {
     static const char hex[] = "0123456789ABCDEF";
-    memcpy(out, "IR-Remote-", 10);
-    out[10] = hex[mac[1] >> 4];
-    out[11] = hex[mac[1] & 15];
-    out[12] = hex[mac[0] >> 4];
-    out[13] = hex[mac[0] & 15];
-    out[14] = 0;
+    memcpy(out, "UlpanIR_", 8);
+    out[8] = hex[mac[1] >> 4];
+    out[9] = hex[mac[1] & 15];
+    out[10] = hex[mac[0] >> 4];
+    out[11] = hex[mac[0] & 15];
+    out[12] = 0;
 }
 
 uint16_t proto_vbat_mv(uint16_t adc) {
