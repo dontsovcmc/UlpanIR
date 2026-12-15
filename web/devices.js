@@ -23,7 +23,6 @@ export const DEVICES = {
         models: {
           x341: {
             name: 'X341',
-            note: 'noteOptoma',
             buttons: {
               power: { address: 0x32, command: 0x02 },
               blank: { address: 0x32, command: 0x03 },

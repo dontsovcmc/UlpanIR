@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
-  Session, IRP, PROTOCOLS, protocolInfo, firmwareOk, BLOCK_LEN,
+  Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 import { DEVICES, findPreset } from '../devices.js';
@@ -111,19 +111,14 @@ test('i18n: placeholders, fallback to English', () => {
 
 test('i18n: every key used by validate exists', () => {
   for (const k of ['errHex', 'errProtocol', 'errAddressBits', 'errCommandBits', 'errBlockLength', 'errBlockVersion',
-    'errBlockProtocol', 'errFirmwareOld', 'errStatusLength', 'protocolInfo']) assert.ok(k in STRINGS.en, k);
+    'errBlockProtocol', 'errStatusLength', 'protocolInfo']) assert.ok(k in STRINGS.en, k);
   for (const p of PROTOCOLS) assert.ok(`hold_${p.hold}` in STRINGS.en, p.hold);
 });
 
-test('status: version and battery volts; firmware below 0.4.0 cannot take block v2', () => {
+test('status: version and battery volts', () => {
   assert.deepEqual(decodeStatus(Uint8Array.from([1, 0, 4, 0, 0x39, 0x0b])), {
     proto: 1, firmware: '0.4.0', batteryV: 2.873,
   });
-  assert.equal(firmwareOk('0.4.0'), true);
-  assert.equal(firmwareOk('0.10.0'), true);
-  assert.equal(firmwareOk('1.0.0'), true);
-  assert.equal(firmwareOk('0.3.0'), false);
-  assert.equal(firmwareOk('0.2.9'), false);
 });
 
 test('test payload: button + unsaved block', () => {

@@ -159,7 +159,7 @@
 <script type="module">
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
-  hex, parseHex, PROTOCOLS, IRP, protocolInfo, firmwareOk,
+  hex, parseHex, PROTOCOLS, IRP, protocolInfo,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset } from './devices.js';
@@ -299,7 +299,9 @@ function renderPickers(k) {
   const keepAction = sel(k, 'action').value;
   setOptions(sel(k, 'action'), [...Object.keys(model.buttons).map((v) => [v, tr('act' + v[0].toUpperCase() + v.slice(1))]),
     [CUSTOM, tr('actCustom')]], keepAction);
-  panelOf(k).querySelector('[data-note]').textContent = tr(model.note);
+  const note = panelOf(k).querySelector('[data-note]');
+  note.textContent = model.note ? tr(model.note) : '';
+  note.hidden = !model.note;
 }
 function applyPreset(k) {
   const action = sel(k, 'action').value;
@@ -359,7 +361,6 @@ const deviceError = (e) => msg('deviceRejected', 'err', { error: e?.message ?? e
 async function readAll() {
   const [cfg, st] = await gatt(async () => [await ch.config.readValue(), await ch.status.readValue()]);
   const status = decodeStatus(st);
-  if (!firmwareOk(status.firmware)) throw new Error('errFirmwareOld'); // its block is v1: this page writes v2
   fillForm(decodeBlock(cfg));
   deviceLine('deviceLine', { name: device.name ?? tr('remoteName'), firmware: status.firmware, volts: status.batteryV.toFixed(2) });
 }

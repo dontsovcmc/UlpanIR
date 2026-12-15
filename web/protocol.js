@@ -13,8 +13,6 @@ export const UUID = {
 export const BLOCK_LEN = 15;
 export const VERSION = 2;
 const BUTTON_LEN = 7; // flags u8, address u32, command u16
-/** Firmware that understands block v2. */
-export const MIN_FIRMWARE = [0, 4, 0];
 
 // The remote answers only "ok" or "rejected" (0x80); the page checks the values itself and names the reason,
 // the remote writes its reason to the developer log (UART). Texts are keys of i18n.js.
@@ -99,13 +97,6 @@ export function decodeBlock(bytes) {
   if (b.length !== BLOCK_LEN) throw new Error('errBlockLength');
   if (b[0] !== VERSION) throw new Error('errBlockVersion');
   return { a: decodeButton(b, 1), b: decodeButton(b, 1 + BUTTON_LEN) };
-}
-
-/** true if the remote's firmware ("0.4.0") understands block v2. */
-export function firmwareOk(version) {
-  const v = String(version).split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((v[i] ?? 0) !== MIN_FIRMWARE[i]) return (v[i] ?? 0) > MIN_FIRMWARE[i];
-  return true;
 }
 
 export function decodeStatus(bytes) {
