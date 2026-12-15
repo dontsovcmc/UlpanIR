@@ -37,8 +37,8 @@
 
 ## Impact
 
-- Прошивка: `settings.*` (блок v2, чтение записи v1 из флеша), новая таблица `ir_protocols.*`, `nec.*` (16-битная
-  команда), `panasonic.*` → `kaseikyo.*`, `ir_encode.*`, `ir_tx.*` (несущая на кадр), `remote.*` и `dispatch.*`
+- Прошивка: `settings.*` (блок v2), новая таблица `ir_protocols.*`, `nec.*` и `panasonic.*` заменены на
+  `ir_frame.*` и `ir_encode.*` (все 14 протоколов), `toggle_*` (бит RC5/RC6 во флеше), `ir_tx.*` (несущая на кадр), `remote.*` и `dispatch.*`
   (удержание по протоколу, минимум кадров, бит переключения), `proto.*`, тесты. Версия 0.4.0.
 - Страница: `protocol.js`, `devices.js`, `index.html`, `i18n.js`, тесты.
 - Документация: `docs/ble_protocol.md` (блок v2), `docs/ir_protocols.md` («что умеет сейчас»).
