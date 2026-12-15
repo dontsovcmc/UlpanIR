@@ -10,7 +10,8 @@ void log_init(void) {
 
 static void log_button(const char *name, const button_code_t *c) {
     if (c->assigned)
-        printf(" %s=%s0x%0*X/0x%02X", name, c->extended ? "ext:" : "", c->extended ? 4 : 2, c->address, c->command);
+        printf(" %s=%s0x%0*X/0x%02X", name, c->panasonic ? "pan:" : c->extended ? "ext:" : "",
+               (c->extended || c->panasonic) ? 4 : 2, c->address, c->command);
     else
         printf(" %s=none", name);
 }

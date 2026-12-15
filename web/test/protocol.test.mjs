@@ -226,3 +226,9 @@ test('device list: the TV preset is found again and NEC with the same numbers is
   assert.equal(findPreset({ assigned: true, extended: false, panasonic: false, address: 0x0100, command: 0xbc }), null);
   assert.equal(findPreset({ assigned: true, extended: false, panasonic: false, address: 0x32, command: 0x02 }).action, 'power');
 });
+
+test('Panasonic + 16-bit is rejected even for an unassigned button (the firmware rejects the block)', () => {
+  const s = exampleSettings();
+  s.b = { assigned: false, extended: true, address: 0, command: 0, panasonic: true };
+  assert.equal(validate(s).key, 'errPanasonicExtended');
+});

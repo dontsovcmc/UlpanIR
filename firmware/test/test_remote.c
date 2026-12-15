@@ -153,7 +153,21 @@ static void test_config_disabled(void) {
     CHECK(t.configs == 0 && t.frames == 0);
 }
 
+static void test_hold_marks_ticks_as_repeats(void) {
+    /* Panasonic power is a toggle: dispatch drops every action with repeat=true, so only the first one may be false */
+    remote_t r; uint32_t now = 0;
+    remote_init(&r, &CFG3);
+    int first = 0, later = 0;
+    for (uint32_t i = 0; i < 2000; i++, now++) {
+        action_t a = remote_tick(&r, now, true, false);
+        if (a.kind != ACT_SEND_FRAME) continue;
+        if (a.repeat) later++; else first++;
+    }
+    CHECK(first == 1 && later >= 5);
+}
+
 int main(void) {
+    test_hold_marks_ticks_as_repeats();
     test_second_button_stops_emission();
     test_both_held_4s_enters_config_once();
     test_config_counts_from_second_button();

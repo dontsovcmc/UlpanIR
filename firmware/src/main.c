@@ -62,8 +62,8 @@ int main(void) {
     LOG("boot: UlpanIR fw %d.%d.%d", FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_VERSION_PATCH);
 #if defined(TEST_CODES) && TEST_CODES
     if (!settings.a.assigned && !settings.b.assigned) {
-        settings.a = (button_code_t){true, false, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND};
-        settings.b = (button_code_t){true, false, TEST_CODE_B_ADDRESS, TEST_CODE_B_COMMAND};
+        settings.a = (button_code_t){true, false, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND, false};
+        settings.b = (button_code_t){true, false, TEST_CODE_B_ADDRESS, TEST_CODE_B_COMMAND, false};
     }
 #endif
     log_settings(stored ? "settings" : "settings (flash empty or damaged)", &settings);

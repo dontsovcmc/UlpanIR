@@ -29,9 +29,9 @@ export function defaults() {
 export function validate(s) {
   for (const k of ['a', 'b']) {
     const c = s[k], params = { button: k.toUpperCase() };
+    if (c.panasonic && c.extended) return { key: 'errPanasonicExtended', params }; // the firmware rejects it even for an unassigned button
     if (!c.assigned) continue;
     if (!Number.isInteger(c.address) || !Number.isInteger(c.command)) return { key: 'errHex', params };
-    if (c.panasonic && c.extended) return { key: 'errPanasonicExtended', params };
     if (!c.extended && !c.panasonic && c.address > 0xff) return { key: 'errAddress8', params };
     if (c.address < 0 || c.address > 0xffff) return { key: 'errAddress16', params };
     if (c.command < 0 || c.command > 0xff) return { key: 'errCommand', params };
