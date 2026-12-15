@@ -10,8 +10,7 @@ void log_init(void) {
 
 static void log_button(const char *name, const button_code_t *c) {
     if (c->assigned)
-        printf(" %s=%s:0x%0*X/0x%02X", name, ir_protocol_name(c->protocol), c->protocol == IRP_NEC ? 2 : 4, c->address,
-               c->command);
+        printf(" %s=%s:0x%lX/0x%X", name, ir_protocol(c->protocol)->name, (unsigned long)c->address, c->command);
     else
         printf(" %s=none", name);
 }
@@ -20,7 +19,7 @@ void log_settings(const char *tag, const settings_t *s) {
     printf("%s:", tag);
     log_button("A", &s->a);
     log_button("B", &s->b);
-    printf(" repeat=%u/s %s\r\n", s->repeat_hz, s->repeat_mode == REPEAT_NEC_CODE ? "nec-repeat" : "full-frame");
+    printf("\r\n");
 }
 #endif
 

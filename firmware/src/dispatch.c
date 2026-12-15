@@ -1,26 +1,28 @@
 #include "dispatch.h"
 
-uint16_t dispatch_period_ms(uint8_t repeat_hz) {
-    if (repeat_hz == 0) repeat_hz = 1; /* settings_parse never lets 0 through; guard anyway */
-    return (uint16_t)((1000u + repeat_hz / 2u) / repeat_hz);
+static void button_cfg(const button_code_t *c, uint16_t *period_ms, uint8_t *min_frames) {
+    const ir_protocol_info_t *p = c->assigned ? ir_protocol(c->protocol) : 0;
+    *period_ms = p ? p->period_ms : IR_PERIOD_DEFAULT_MS;
+    *min_frames = p ? p->min_frames : 1;
+}
+
+void dispatch_remote_cfg(const settings_t *s, remote_cfg_t *cfg) {
+    button_cfg(&s->a, &cfg->period_ms[0], &cfg->min_frames[0]);
+    button_cfg(&s->b, &cfg->period_ms[1], &cfg->min_frames[1]);
 }
 
 out_t dispatch_action(const settings_t *s, action_t a) {
-    out_t o = {OUT_NONE, {0}};
-    if (a.kind == ACT_NONE || a.button == BTN_NONE) return o;
+    out_t o = {OUT_NONE, {0}, false};
+    if ((a.kind != ACT_SEND_FRAME && a.kind != ACT_SEND_REPEAT) || a.button == BTN_NONE) return o;
     const button_code_t *code = (a.button == BTN_A) ? &s->a : &s->b;
     if (!code->assigned) {
         o.kind = OUT_UNASSIGNED; /* no IR; the indicator flashes as for a frame (owner, 27.11.2026) */
         return o;
     }
-    if (code->protocol == IRP_KASEIKYO && (a.repeat || a.kind == ACT_SEND_REPEAT)) {
-        return o; /* Panasonic power is a toggle: one frame per press, holding must not flip the TV again and again */
-    }
-    if (a.kind == ACT_SEND_REPEAT) {
-        o.kind = OUT_REPEAT;
-    } else {
-        o.kind = OUT_FRAME;
-        o.code = *code;
-    }
+    const ir_protocol_info_t *p = ir_protocol(code->protocol);
+    if (!p) return o;
+    o.code = *code;
+    o.new_press = a.kind == ACT_SEND_FRAME;
+    o.kind = (a.kind == ACT_SEND_REPEAT && p->hold == HOLD_REPEAT_CODE) ? OUT_REPEAT : OUT_FRAME;
     return o;
 }

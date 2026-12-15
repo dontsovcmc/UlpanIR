@@ -15,7 +15,7 @@ static void debounce(bool raw, bool *last_raw, bool *deb, uint32_t *changed, uin
 }
 
 action_t remote_tick(remote_t *r, uint32_t now_ms, bool a_down, bool b_down) {
-    action_t act = {ACT_NONE, BTN_NONE, false};
+    action_t act = {ACT_NONE, BTN_NONE};
     debounce(a_down, &r->raw_a, &r->deb_a, &r->changed_a, now_ms, r->cfg.debounce_ms);
     debounce(b_down, &r->raw_b, &r->deb_b, &r->changed_b, now_ms, r->cfg.debounce_ms);
 
@@ -48,22 +48,24 @@ action_t remote_tick(remote_t *r, uint32_t now_ms, bool a_down, bool b_down) {
         if (r->deb_a == r->deb_b) return act; /* nothing pressed, or both: not a send gesture */
         r->active = r->deb_a ? BTN_A : BTN_B;
         r->last_start = now_ms;
+        r->sent = 1;
         act.kind = ACT_SEND_FRAME;
         act.button = r->active;
         return act;
     }
 
+    unsigned i = (r->active == BTN_A) ? 0 : 1;
     bool held = (r->active == BTN_A) ? r->deb_a : r->deb_b;
-    if (!held) {
+    if (!held && r->sent >= r->cfg.min_frames[i]) {
         r->active = BTN_NONE;
         r->wait_release = r->deb_a || r->deb_b; /* new press only after both released */
         return act;
     }
-    if (now_ms - r->last_start >= r->cfg.period_ms) {
+    if (now_ms - r->last_start >= r->cfg.period_ms[i]) { /* held, or released with frames still owed */
         r->last_start = now_ms;
-        act.kind = r->cfg.nec_repeat ? ACT_SEND_REPEAT : ACT_SEND_FRAME;
+        if (r->sent < UINT8_MAX) r->sent++;
+        act.kind = ACT_SEND_REPEAT;
         act.button = r->active;
-        act.repeat = true;
     }
     return act;
 }

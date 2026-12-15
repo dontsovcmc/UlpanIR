@@ -1,4 +1,4 @@
-/* BLE configuration protocol v1 (docs/ble_protocol.md): characteristic logic without the BLE stack.
+/* BLE configuration protocol (block v2) (docs/ble_protocol.md): characteristic logic without the BLE stack.
  * The GATT callbacks in ble_config.c call these; any reason becomes one ATT error and a log line. */
 #ifndef PROTO_H
 #define PROTO_H
@@ -25,7 +25,7 @@ const char *proto_config_write(const uint8_t *buf, size_t len, settings_t *work,
                                const char *(*save)(const settings_t *));
 void proto_config_read(const settings_t *work, uint8_t out[SETTINGS_BLOCK_LEN]);
 void proto_status(uint16_t battery_mv, uint8_t out[PROTO_STATUS_LEN]);
-/* test write: 1 byte (button) or 12 bytes (button + block v1); fills *code to send, stores nothing. */
+/* test write: 1 byte (button) or 16 bytes (button + block v2); fills *code to send, stores nothing. */
 const char *proto_test_write(const uint8_t *buf, size_t len, const settings_t *work, button_code_t *code);
 /* Advertised name from the BLE address (stored least significant byte first). */
 void proto_adv_name(const uint8_t mac[6], char out[PROTO_NAME_LEN + 1]);

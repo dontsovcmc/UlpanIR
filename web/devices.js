@@ -7,11 +7,10 @@
 // so these codes are NOT verified on the X341 (checked 15.12.2026). “blank” is the Optoma “Mute” key code 0x03
 // (the UHZ45 file); the page tells the user to press “Send code” to check it on the real projector.
 
-// Panasonic TV power (TV remote TZZ00000009A, TV status 1 «SPC32PM», 15.12.2026): the frame 40 04 01 00 BC BD is
-// Panasonic's 48-bit format (vendor 0x4004, device 0x01, subdevice 0x00, function 0xBC). Sources: Tasmota docs
-// “Codes for IR Remotes” (Panasonic TX65FXW784 ON/OFF = 0x40040100BCBD) and every Panasonic TV remote in
-// Flipper-IRDB (TVs/Panasonic, e.g. N2QAYB000352.ir: Kaseikyo, address 80 02 20 00, command D0 03 00 00 — the same
-// bits in the other bit order). There is no file for TZZ00000009A itself: NOT verified on this TV.
+// Panasonic TV power (TV remote TZZ00000009A, TV status 1 «SPC32PM», 15.12.2026): Flipper-IRDB TVs/Panasonic,
+// Power of every Panasonic TV file (e.g. N2QAYB000352.ir): Kaseikyo, address 80 02 20 00, command D0 03 00 00 —
+// here as the numbers 0x00200280 / 0x03D0 (bytes least significant first). On air 40 04 01 00 BC BD (most significant
+// bit first), the same as Tasmota's TX65FXW784 ON/OFF. No file for TZZ00000009A itself: NOT verified on this TV.
 // Power is ONE toggle key: the same code switches the TV on and off.
 
 import { IRP } from './protocol.js';
@@ -43,7 +42,7 @@ export const DEVICES = {
             name: 'TZZ00000009A',
             note: 'notePanasonic',
             buttons: {
-              powerToggle: { protocol: IRP.KASEIKYO, address: 0x0100, command: 0xbc },
+              powerToggle: { protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0 },
             },
           },
         },

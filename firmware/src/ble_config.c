@@ -8,7 +8,6 @@
 #include "config.h"
 #include "ir_tx.h"
 #include "log.h"
-#include "nec.h"
 #include "ir_encode.h"
 #include "proto.h"
 #include "settings_store.h"
@@ -28,7 +27,7 @@ static tmosTaskID task_id = INVALID_TASK_ID;
 static settings_t *work;
 static uint16_t battery_mv;
 static bool led_on;
-static nec_frame_t test_frame;
+static ir_frame_t test_frame;
 
 /* ---- GATT service ---- */
 static uint8_t uuid_service[ATT_UUID_SIZE], uuid_config[ATT_UUID_SIZE], uuid_status[ATT_UUID_SIZE],
@@ -113,10 +112,11 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
             LOG("ble: test skipped, frame in progress");
             return SUCCESS;
         }
-        LOG("ble: test %c %s frame 0x%X/0x%02X", val[0] ? 'B' : 'A', ir_protocol_name(code.protocol), code.address,
+        LOG("ble: test %c %s frame 0x%lX/0x%X", val[0] ? 'B' : 'A', ir_protocol(code.protocol)->name, (unsigned long)code.address,
             code.command);
-        ir_encode(&code, &test_frame);
-        ir_tx_start(&test_frame, true);
+        if (ir_encode(&code, false, &test_frame) != 0) return ERR_REJECTED;
+        const ir_protocol_info_t *p = ir_protocol(code.protocol);
+        ir_tx_start_repeated(&test_frame, true, p->min_frames, p->period_ms);
         return SUCCESS;
     }
     return ATT_ERR_ATTR_NOT_FOUND;

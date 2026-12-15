@@ -34,7 +34,7 @@ void proto_status(uint16_t battery_mv, uint8_t out[PROTO_STATUS_LEN]) {
 const char *proto_test_write(const uint8_t *buf, size_t len, const settings_t *work, button_code_t *code) {
     settings_t passed;
     const settings_t *src = work;
-    if (len != 1 && len != 1 + SETTINGS_BLOCK_LEN) return "test length is not 1 or 12";
+    if (len != 1 && len != 1 + SETTINGS_BLOCK_LEN) return "test length is not 1 or 16";
     if (len == 1 + SETTINGS_BLOCK_LEN) {
         const char *err = settings_parse(buf + 1, SETTINGS_BLOCK_LEN, &passed);
         if (err) return err;

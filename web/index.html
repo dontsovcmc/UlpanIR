@@ -112,7 +112,7 @@
           <button type="button" data-test="0" data-i18n="sendA" disabled>Send code A</button>
           <div class="manual" data-manual hidden>
             <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
-            <label><span data-i18n="protocol"></span> <select name="protocol"><option value="0">NEC</option><option value="1">NECext</option><option value="11">Kaseikyo</option></select></label>
+            <label><span data-i18n="protocol"></span> <select name="protocol"></select></label>
             <label><span data-i18n="address"></span> <input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
             <label><span data-i18n="command"></span> <input type="text" name="command" placeholder="0x02" autocomplete="off"></label>
             <p class="muted mono" data-preview>—</p>
@@ -130,7 +130,7 @@
           <button type="button" data-test="1" data-i18n="sendB" disabled>Send code B</button>
           <div class="manual" data-manual hidden>
             <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
-            <label><span data-i18n="protocol"></span> <select name="protocol"><option value="0">NEC</option><option value="1">NECext</option><option value="11">Kaseikyo</option></select></label>
+            <label><span data-i18n="protocol"></span> <select name="protocol"></select></label>
             <label><span data-i18n="address"></span> <input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
             <label><span data-i18n="command"></span> <input type="text" name="command" placeholder="0x03" autocomplete="off"></label>
             <p class="muted mono" data-preview>—</p>
@@ -139,16 +139,6 @@
       </div>
     </div>
     <label class="inline" style="margin-top:14px"><input type="checkbox" id="manual"> <span data-i18n="manualEntry"></span></label>
-    <h2 style="margin-top:16px" data-i18n="hold">Holding a button</h2>
-    <div class="grid">
-      <label><span data-i18n="repeatHz"></span> <input type="number" name="repeatHz" min="1" max="10" step="1" value="3"></label>
-      <label><span data-i18n="repeatMode"></span>
-        <select name="repeatMode">
-          <option value="0" data-i18n="fullFrame">full frame</option>
-          <option value="1" data-i18n="necRepeat">NEC repeat code</option>
-        </select>
-      </label>
-    </div>
     <p class="muted"><span data-i18n="block"></span> <span class="mono" id="block">—</span></p>
     <div class="row"><button class="primary" type="submit" id="write" data-i18n="write" disabled>Save</button></div>
     <p id="msg" role="status"></p>
@@ -169,7 +159,7 @@
 <script type="module">
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
-  hex, parseHex, frameBytes, PROTOCOLS, IRP,
+  hex, parseHex, PROTOCOLS, IRP, protocolInfo, firmwareOk,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset } from './devices.js';
@@ -247,37 +237,40 @@ function readForm() {
       command: parseHex(f.querySelector('[name=command]').value),
     };
   }
-  s.repeatHz = Number(form.repeatHz.value);
-  s.repeatMode = Number(form.repeatMode.value);
   return s;
 }
 
 const fmt = (v, digits) => '0x' + v.toString(16).toUpperCase().padStart(digits, '0');
+// whole bytes of the protocol's field, as Flipper-IRDB writes them: NEC 0x32, Kaseikyo 0x00200280 / 0x03D0
+const digits = (bits) => 2 * Math.ceil(bits / 8);
+const fmtAddress = (c) => fmt(c.address, digits(protocolInfo(c.protocol)?.addressBits ?? 8));
+const fmtCommand = (c) => fmt(c.command, digits(protocolInfo(c.protocol)?.commandBits ?? 8));
+for (const sel of form.querySelectorAll('select[name=protocol]'))
+  for (const p of PROTOCOLS) sel.add(new Option(p.name, String(p.id)));
 function fillForm(s) {
   for (const k of ['a', 'b']) {
     const f = form.querySelector(`[data-btn=${k}]`), c = s[k];
     f.querySelector('[name=assigned]').checked = c.assigned;
     f.querySelector('[name=protocol]').value = String(c.protocol);
-    f.querySelector('[name=address]').value = c.assigned ? fmt(c.address, c.protocol === IRP.NEC ? 2 : 4) : '';
-    f.querySelector('[name=command]').value = c.assigned ? fmt(c.command, 2) : '';
+    f.querySelector('[name=address]').value = c.assigned ? fmtAddress(c) : '';
+    f.querySelector('[name=command]').value = c.assigned ? fmtCommand(c) : '';
   }
-  form.repeatHz.value = s.repeatHz;
-  form.repeatMode.value = String(s.repeatMode);
   syncPickers(s);
   preview();
 }
 
 const errText = (err) => tr(err.key, err.params);
 
-// 4.3 preview of the block and of the NEC data bytes
+// 4.3 preview of the block and of what the protocol does (docs/ir_protocols.md)
 function preview() {
   const s = readForm();
   for (const k of ['a', 'b']) {
     const c = s[k], p = form.querySelector(`[data-btn=${k}] [data-preview]`);
-    const valid = c.assigned && !Number.isNaN(c.address) && !Number.isNaN(c.command) &&
-      c.address <= (c.protocol === IRP.NEC ? 0xff : 0xffff) && c.command <= 0xff;
-    p.textContent = !c.assigned ? tr('notAssignedPreview')
-      : valid ? tr('frame', { protocol: PROTOCOLS.find((x) => x.id === c.protocol).name, bytes: hex(frameBytes(c)) }) : '—';
+    const info = protocolInfo(c.protocol);
+    p.textContent = !c.assigned ? tr('notAssignedPreview') : !info ? '—' : tr('protocolInfo', {
+      protocol: info.name, khz: (info.carrierHz / 1000).toLocaleString(lang), hold: tr('hold_' + info.hold),
+      period: info.periodMs, min: info.minFrames,
+    });
   }
   const err = validate(s);
   $('#block').textContent = err ? errText(err) : hex(encodeBlock(s));
@@ -315,8 +308,9 @@ function applyPreset(k) {
   const c = model.buttons[action], f = panelOf(k);
   f.querySelector('[name=assigned]').checked = true;
   f.querySelector('[name=protocol]').value = String(c.protocol ?? IRP.NEC);
-  f.querySelector('[name=address]').value = fmt(c.address, (c.protocol ?? IRP.NEC) === IRP.NEC ? 2 : 4);
-  f.querySelector('[name=command]').value = fmt(c.command, 2);
+  const code = { ...c, protocol: c.protocol ?? IRP.NEC };
+  f.querySelector('[name=address]').value = fmtAddress(code);
+  f.querySelector('[name=command]').value = fmtCommand(code);
   preview();
 }
 function syncPickers(s) { // after reading the remote: show the matching preset, or fall back to manual entry
@@ -364,8 +358,9 @@ const deviceError = (e) => msg('deviceRejected', 'err', { error: e?.message ?? e
 
 async function readAll() {
   const [cfg, st] = await gatt(async () => [await ch.config.readValue(), await ch.status.readValue()]);
-  const s = decodeBlock(cfg), status = decodeStatus(st);
-  fillForm(s);
+  const status = decodeStatus(st);
+  if (!firmwareOk(status.firmware)) throw new Error('errFirmwareOld'); // its block is v1: this page writes v2
+  fillForm(decodeBlock(cfg));
   deviceLine('deviceLine', { name: device.name ?? tr('remoteName'), firmware: status.firmware, volts: status.batteryV.toFixed(2) });
 }
 // decodeBlock/decodeStatus throw Error(i18n key)
