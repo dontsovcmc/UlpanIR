@@ -1,4 +1,4 @@
-/* BLE configuration mode: advertise "IR-Remote-XXXX", serve docs/ble_protocol.md, switch off after
+/* BLE configuration mode: advertise "UlpanIR_XXXX", serve docs/ble_protocol.md, switch off after
  * 60 s without commands. Never returns. *settings is the working copy, updated on a successful write. */
 #ifndef BLE_CONFIG_H
 #define BLE_CONFIG_H

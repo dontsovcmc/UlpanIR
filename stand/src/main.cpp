@@ -49,7 +49,9 @@ void stream_task(void *) {
 
 void setup() {
   // DTR/RTS с компьютера иначе перезагружают C6 посреди работы (опыт waterius_flasher)
+#ifndef TARGET_S3  // у S3 такого бита нет: клиент держит RTS=0, DTR=0
   SET_PERI_REG_MASK(USB_SERIAL_JTAG_CHIP_RST_REG, USB_SERIAL_JTAG_USB_UART_CHIP_RST_DIS);
+#endif
   lines.begin();
   debug.begin();
   adc.begin();

@@ -142,7 +142,7 @@ class FakeStand:
     def ble_cmd(self, w: list[str]) -> None:
         if w[0] == "connect":
             self.ble = self.config_mode
-            self.emit(1.0, "# ble: подключён IR-Remote-1A2B rssi=-55" if self.ble else "# ble: не найден")
+            self.emit(1.0, "# ble: подключён UlpanIR_1A2B rssi=-55" if self.ble else "# ble: не найден")
         elif w[0] == "write":
             if w[1] == "config" and w[2] == CONFIG:
                 self.codes = True

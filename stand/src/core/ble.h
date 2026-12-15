@@ -11,7 +11,7 @@ class Ble {
  public:
   enum class Write : uint8_t { Ok, Rejected, NotConnected };
 
-  // Найти `IR-Remote-…` с сервисом настройки и подключиться. false — не найден или не подключился.
+  // Найти `UlpanIR_…` с сервисом настройки и подключиться. false — не найден или не подключился.
   virtual bool connect(uint32_t timeout_ms, char *name, size_t name_cap, int *rssi) = 0;
   virtual bool connected() = 0;
   // Длина прочитанного; -1 — нет подключения.

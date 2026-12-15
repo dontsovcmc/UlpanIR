@@ -13,11 +13,13 @@
 #define LED_PORT_B       1
 #define LED_PIN          GPIO_Pin_4
 #define LED_ACTIVE_HIGH  1
-/* Buttons via diodes D1 (A) / D2 (B) to MCU, internal pull-up, pressed = low */
-#define BTN_A_PORT_B     0
-#define BTN_A_PIN        GPIO_Pin_4     /* PA4 */
-#define BTN_B_PORT_B     1
-#define BTN_B_PIN        GPIO_Pin_7     /* PB7 */
+/* Buttons via diodes to MCU, internal pull-up, pressed = low.
+ * Button A = SW1 (next to the IR LED) -> D2 -> PB7 (net BTNB_N in EasyEDA);
+ * button B = SW2 (next to the strap loop) -> D1 -> PA4 (net BTNA_N). Swapped 15.12.2026. */
+#define BTN_A_PORT_B     1
+#define BTN_A_PIN        GPIO_Pin_7     /* PB7 */
+#define BTN_B_PORT_B     0
+#define BTN_B_PIN        GPIO_Pin_4     /* PA4 */
 /* Power latch hold: PA15 -> gate of Q1; high keeps the board powered */
 #define HAS_HOLD         1
 #define HOLD_PIN         GPIO_Pin_15    /* PA15 */
