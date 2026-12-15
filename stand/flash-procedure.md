@@ -103,7 +103,8 @@ BOOT зажать → RESET нажать → BOOT отпустить → `pio ru
    (руководство, §1.2) либо `wlink mode-switch --rv`.
 2. `~/tools/bin/wlink-macos-arm64/wlink status` — LinkE виден. (Проверено 15.12.2026: без LinkE `wlink` отвечает «not found».)
 3. Питание от LinkE: `wlink set-power enable3v3`.
-4. `wlink status` с платой — читает чип; ошибка — как в «Если не отвечает» выше (контакт, перемычка, отладка выключена).
-5. Прошить: `make -C firmware flash-link` (образ `firmware/build/ulpanir/remote.bin` собран 15.12.2026, 158 712 байт;
-   вручную — `wlink flash firmware/build/ulpanir/remote.bin`).
+4. **Не проверять чип `wlink status`**: с работающей прошивкой он всё время отвечает `protocol error 0x55`, хотя прошивка
+   проходит (15.12.2026).
+5. Прошить: `make -C firmware flash-link` — сама включает 3,3 В и повторяет `wlink --chip CH59X flash
+   build/ulpanir/remote.bin` до 60 раз (прошивка спит, чип цепляется не сразу). Проверено 15.12.2026: 233 472 байта, «Flash done».
 6. Затем питание сбросить и нажать кнопку на плате (A — ближе к светодиоду).

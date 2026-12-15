@@ -146,8 +146,13 @@ web-fw: release
 
 flash-isp: $(OUT).bin
 	$(WCHISP) flash $(OUT).bin
+# WCH-LinkE: chip type given explicitly and retried — running firmware sleeps, the chip answers only now and then.
+# `wlink status` is no check here: it keeps answering "protocol error 0x55" while `flash` attaches (15.12.2026).
 flash-link: $(OUT).bin
-	$(WLINK) flash $(OUT).bin
+	$(WLINK) set-power enable3v3
+	@for i in $$(seq 1 60); do \
+	  if $(WLINK) --chip CH59X flash $(OUT).bin; then echo "flash-link: done (try $$i)"; exit 0; fi; sleep 0.5; \
+	done; echo "flash-link: chip did not attach in 60 tries (wires J1.3/4/5/8, LinkE in RISC-V mode)"; exit 1
 
 STAND = uv run ../stand/host/stand.py
 stand-fw:
