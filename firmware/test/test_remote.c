@@ -118,7 +118,7 @@ static void test_second_button_stops_emission(void) {
     run(&r, &now, 150, true, false, &t);     /* A: first frame */
     CHECK(t.frames == 1);
     run(&r, &now, 1500, true, true, &both);  /* B joins and both are held 1.5 s */
-    CHECK(both.stops == 1 && both.stop_at <= 150 + CFG4.debounce_ms + 1);
+    CHECK(both.stops == 1 && both.stop_at <= 150u + CFG4.debounce_ms + 1u);
     CHECK(both.frames == 0 && both.repeats == 0 && both.configs == 0);
 }
 
@@ -128,7 +128,7 @@ static void test_both_held_4s_enters_config_once(void) {
     remote_init(&r, &CFG4);
     run(&r, &now, 4500, true, true, &t);
     CHECK(t.configs == 1 && t.frames == 0 && t.repeats == 0 && t.stops == 0);
-    CHECK(t.config_at >= 4000 && t.config_at <= 4000 + CFG4.debounce_ms + 1);
+    CHECK(t.config_at >= 4000 && t.config_at <= 4000u + CFG4.debounce_ms + 1u);
 }
 
 /* the 4 s count starts when the second button goes down */

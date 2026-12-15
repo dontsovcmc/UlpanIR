@@ -1,4 +1,5 @@
 /* BLE configuration mode (add-remote-config): GATT service of docs/ble_protocol.md on the WCH BLE stack.
+ * Also the firmware update into the inactive slot (add-web-fw-update, characteristic `ota`, src/ota.h).
  * Entered from main when both buttons are held 4 s; never returns: on 60 s without commands the remote
  * switches off (our board: power latch released) or resets (dev board: advertising stops, radio off). */
 #include "ble_config.h"
@@ -9,17 +10,21 @@
 #include "ir_tx.h"
 #include "log.h"
 #include "ir_encode.h"
+#include "ota.h"
 #include "proto.h"
 #include "settings_store.h"
+#include "slot_store.h"
 
 #define EVT_START   0x0001
 #define EVT_BLINK   0x0002
 #define EVT_TIMEOUT 0x0004
+#define EVT_RESTART 0x0008
 
 #define TIMEOUT_MS  60000
 #define ERR_REJECTED 0x80 /* the only error the page gets; the reason is in the log */
 #define BLINK_MS    250
 #define ADV_INTERVAL 160 /* 100 ms in 0.625 ms units */
+#define RESTART_MS  300 /* after the accepted `end`: let the write response go out first */
 
 __attribute__((aligned(4))) uint32_t MEM_BUF[BLE_MEMHEAP_SIZE / 4]; /* BLE stack heap, used by HAL/MCU.c */
 
@@ -29,15 +34,25 @@ static uint16_t battery_mv;
 static bool led_on;
 static ir_frame_t test_frame;
 
+/* ---- firmware update: code flash of the inactive slot through the SDK (libISP592) ---- */
+static int fl_erase(uint32_t addr, uint32_t len) { return FLASH_ROM_ERASE(addr, len) != 0; }
+static int fl_write(uint32_t addr, const uint32_t *buf, uint32_t len) {
+    return FLASH_ROM_WRITE(addr, (void *)buf, len) != 0;
+}
+static void fl_read(uint32_t addr, void *buf, uint32_t len) { FLASH_ROM_READ(addr, buf, len); }
+static const ota_flash_t flash_ops = {fl_erase, fl_write, fl_read};
+static ota_t ota; /* static: about 400 bytes, the stack is 512 */
+
 /* ---- GATT service ---- */
 static uint8_t uuid_service[ATT_UUID_SIZE], uuid_config[ATT_UUID_SIZE], uuid_status[ATT_UUID_SIZE],
-    uuid_ping[ATT_UUID_SIZE], uuid_test[ATT_UUID_SIZE];
+    uuid_ping[ATT_UUID_SIZE], uuid_test[ATT_UUID_SIZE], uuid_ota[ATT_UUID_SIZE];
 static gattAttrType_t service_type = {ATT_UUID_SIZE, uuid_service};
 
 static uint8_t props_config = GATT_PROP_READ | GATT_PROP_WRITE;
 static uint8_t props_status = GATT_PROP_READ;
 static uint8_t props_ping = GATT_PROP_WRITE | GATT_PROP_WRITE_NO_RSP;
 static uint8_t props_test = GATT_PROP_WRITE;
+static uint8_t props_ota = GATT_PROP_WRITE;
 static uint8_t value_dummy[1]; /* values are produced in the callbacks */
 
 static gattAttribute_t attrs[] = {
@@ -50,6 +65,8 @@ static gattAttribute_t attrs[] = {
     {{ATT_UUID_SIZE, uuid_ping}, GATT_PERMIT_WRITE, 0, value_dummy},
     {{ATT_BT_UUID_SIZE, characterUUID}, GATT_PERMIT_READ, 0, &props_test},
     {{ATT_UUID_SIZE, uuid_test}, GATT_PERMIT_WRITE, 0, value_dummy},
+    {{ATT_BT_UUID_SIZE, characterUUID}, GATT_PERMIT_READ, 0, &props_ota},
+    {{ATT_UUID_SIZE, uuid_ota}, GATT_PERMIT_WRITE, 0, value_dummy},
 };
 
 static bool is_uuid(const gattAttribute_t *a, const uint8_t *u) {
@@ -74,7 +91,7 @@ static bStatus_t read_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint16
         return SUCCESS;
     }
     if (is_uuid(a, uuid_status) && max_len >= PROTO_STATUS_LEN) {
-        proto_status(battery_mv, val);
+        proto_status(battery_mv, slot_running(), val);
         *len = PROTO_STATUS_LEN;
         return SUCCESS;
     }
@@ -117,6 +134,23 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
         if (ir_encode(&code, false, &test_frame) != 0) return ERR_REJECTED;
         const ir_protocol_info_t *p = ir_protocol(code.protocol);
         ir_tx_start_repeated(&test_frame, true, p->min_frames, p->period_ms);
+        return SUCCESS;
+    }
+    if (is_uuid(a, uuid_ota)) {
+        uint8_t rec[SLOT_RECORD_LEN];
+        bool staged;
+        const char *err = ota_write(&ota, val, len, rec, &staged);
+        if (!err && staged) err = slot_store_write(rec);
+        if (err) {
+            LOG("ble: ota rejected (cmd 0x%02X, %u bytes): %s", len ? val[0] : 0, len, err);
+            return ERR_REJECTED;
+        }
+        if (val[0] == OTA_CMD_BEGIN)
+            LOG("ble: ota begin: slot %c, %lu bytes", ota.slot == SLOT_B ? 'B' : 'A', (unsigned long)ota.size);
+        if (staged) {
+            LOG("ble: ota image ok (SHA-256), slot %c staged for a trial start", ota.slot == SLOT_B ? 'B' : 'A');
+            tmos_start_task(task_id, EVT_RESTART, MS1_TO_SYSTEM_TIME(RESTART_MS));
+        }
         return SUCCESS;
     }
     return ATT_ERR_ATTR_NOT_FOUND;
@@ -168,8 +202,9 @@ static gapRolesCBs_t role_cbs = {state_cb, NULL, NULL};
 static gapBondCBs_t bond_cbs = {NULL, NULL, NULL};
 
 /* ---- leaving the mode ---- */
+/* Our board: power latch released, the remote is off until the next press (which starts the bootloader).
+ * Dev board / programmer keeps power: reset -> bootloader -> normal mode, radio off. */
 static void switch_off(void) {
-    LOG("config mode: %u s without commands, switching off", TIMEOUT_MS / 1000);
     set_advertising(FALSE);
     led_set(0);
 #if HAS_HOLD
@@ -198,8 +233,14 @@ static tmosEvents process_event(tmosTaskID id, tmosEvents events) {
         return events ^ EVT_BLINK;
     }
     if (events & EVT_TIMEOUT) {
+        LOG("config mode: %u s without commands, switching off", TIMEOUT_MS / 1000);
         switch_off();
         return events ^ EVT_TIMEOUT;
+    }
+    if (events & EVT_RESTART) { /* new image staged: the next start runs it once, then it confirms itself */
+        LOG("config mode: firmware updated, switching off; next start runs the new slot");
+        switch_off();
+        return events ^ EVT_RESTART;
     }
     return 0;
 }
@@ -234,6 +275,8 @@ void ble_config_run(settings_t *settings) {
     proto_uuid(PROTO_UUID_STATUS, uuid_status);
     proto_uuid(PROTO_UUID_PING, uuid_ping);
     proto_uuid(PROTO_UUID_TEST, uuid_test);
+    proto_uuid(PROTO_UUID_OTA, uuid_ota);
+    ota_init(&ota, &flash_ops, slot_running());
     build_adv();
 
     CH59x_BLEInit();

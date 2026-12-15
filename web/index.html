@@ -43,6 +43,10 @@
   #msg { min-height: 1.5em; margin: 12px 0 0; }
   #msg.ok { color: var(--ok); } #msg.err { color: var(--err); }
   #unsupported { background: var(--warn-bg); border-color: var(--err); }
+  #fwMsg { min-height: 1.5em; margin: 12px 0 0; }
+  #fwMsg.ok { color: var(--ok); } #fwMsg.err { color: var(--err); }
+  #fwNotes { white-space: pre-wrap; margin: 8px 0 0; }
+  #fwProgress { width: 100%; margin-top: 12px; }
   fieldset { border: 0; padding: 0; margin: 0; }
   dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 360px; }
   dialog::backdrop { background: rgba(0,0,0,.45); }
@@ -144,6 +148,16 @@
     <p id="msg" role="status"></p>
   </form>
 
+  <div class="card" id="fwCard">
+    <h2 data-i18n="fwTitle">Firmware update</h2>
+    <p class="muted" data-i18n="fwHow"></p>
+    <p id="fwLatest"></p>
+    <p class="muted" id="fwNotes" hidden></p>
+    <div class="row" style="margin-top:12px"><button class="primary" id="fwUpdate" data-i18n="fwUpdate" disabled>Update firmware</button></div>
+    <progress id="fwProgress" max="100" value="0" hidden></progress>
+    <p id="fwMsg" role="status"></p>
+  </div>
+
   <p class="muted" data-i18n="footer"></p>
 </main>
 
@@ -160,6 +174,7 @@
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
+  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset } from './devices.js';
@@ -185,6 +200,7 @@ function renderDynamic() {
   $('#device').textContent = tr(deviceState.key, deviceState.params);
   $('#longTitle').textContent = tr('longTitle', { seconds: countdown });
   if (problem) $('#unsupported').textContent = tr(problem);
+  renderFw();
   preview();
 }
 
@@ -349,10 +365,18 @@ let sessionTimer = null, countdownTimer = null;
 // Chrome runs one GATT operation at a time: chain them.
 const gatt = (fn) => (queue = queue.then(fn, fn));
 
+let connected = false;
 function setConnected(on) {
-  $('#connect').disabled = on || !!problem;
-  for (const id of ['#disconnect', '#read', '#write']) $(id).disabled = !on;
-  form.querySelectorAll('[data-test]').forEach((b) => (b.disabled = !on));
+  connected = on;
+  refreshButtons();
+}
+// While the firmware goes to the remote, nothing else is sent (Disconnect stays: it stops the update).
+function refreshButtons() {
+  $('#connect').disabled = connected || !!problem;
+  $('#disconnect').disabled = !connected;
+  for (const id of ['#read', '#write']) $(id).disabled = !connected || updating;
+  form.querySelectorAll('[data-test]').forEach((b) => (b.disabled = !connected || updating));
+  $('#fwUpdate').disabled = !connected || updating || !ch.ota || plan?.state !== 'available';
 }
 
 // The remote says only "rejected"; the reason is in its UART log. The form is validated before sending.
@@ -360,8 +384,10 @@ const deviceError = (e) => msg('deviceRejected', 'err', { error: e?.message ?? e
 
 async function readAll() {
   const [cfg, st] = await gatt(async () => [await ch.config.readValue(), await ch.status.readValue()]);
-  const status = decodeStatus(st);
+  status = decodeStatus(st);
+  plan = updatePlan(status, latest);
   fillForm(decodeBlock(cfg));
+  refreshButtons();
   deviceLine('deviceLine', { name: device.name ?? tr('remoteName'), firmware: status.firmware, volts: status.batteryV.toFixed(2) });
 }
 // decodeBlock/decodeStatus throw Error(i18n key)
@@ -376,6 +402,8 @@ $('#connect').addEventListener('click', async () => {
     const server = await device.gatt.connect();
     const svc = await server.getPrimaryService(UUID.service);
     for (const k of ['config', 'status', 'ping', 'test']) ch[k] = await svc.getCharacteristic(UUID[k]);
+    ch.ota = await svc.getCharacteristic(UUID.ota).catch(() => null); // firmware before 0.5.0 has none
+    fwMsg('');
     setConnected(true);
     session.start(Date.now());
     sessionTimer = setInterval(onTick, 1000);
@@ -441,6 +469,8 @@ $('#disconnect').addEventListener('click', () => { disconnect(); msg('disconnect
 function disconnect() {
   session.stop();
   clearInterval(sessionTimer);
+  status = null;
+  plan = null;
   if (device?.gatt?.connected) device.gatt.disconnect();
   setConnected(false);
 }
@@ -448,14 +478,100 @@ function onDisconnected() {
   session.stop();
   clearInterval(sessionTimer);
   hideWarning();
+  status = null;
+  plan = null;
   setConnected(false);
-  deviceLine('notConnectedAuto');
+  deviceLine(updated ? 'notConnected' : 'notConnectedAuto'); // after an update the remote is off already
+  updated = false;
 }
+
+// ---- firmware update: fw/latest.json and the slot images, published on Pages from the latest GitHub Release ----
+let latest = null, latestError = 'fwNoRelease', status = null, plan = null, updating = false, updated = false;
+let fwState = { key: '', params: {}, kind: '' };
+function fwMsg(key, kind = '', params = {}) { fwState = { key, params, kind }; renderFw(); }
+
+function renderFw() {
+  $('#fwLatest').textContent = latest ? tr('fwLatest', { version: latest.version }) : tr(latestError);
+  $('#fwNotes').textContent = latest?.notes ?? '';
+  $('#fwNotes').hidden = !latest?.notes;
+  let key = fwState.key, params = fwState.params, kind = fwState.kind;
+  if (!key) { // nothing going on: say what the remote and the release allow
+    kind = '';
+    if (!latest) key = '';
+    else if (!connected || !plan) key = 'fwConnectFirst';
+    else {
+      params = { firmware: status.firmware, from: status.firmware, to: latest.version, volts: status.batteryV.toFixed(2) };
+      key = { noOta: 'fwNoOta', upToDate: 'fwUpToDate', lowBattery: 'fwLowBattery', available: 'fwAvailable' }[plan.state] ?? '';
+      if (plan.state === 'lowBattery' || plan.state === 'noOta') kind = 'err';
+    }
+  }
+  $('#fwMsg').textContent = key ? tr(key, params) : '';
+  $('#fwMsg').className = kind;
+}
+
+async function loadLatest() {
+  try {
+    const r = await fetch('fw/latest.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    latest = parseLatest(await r.json());
+  } catch (e) {
+    latest = null;
+    latestError = e?.message === 'errLatest' ? 'errLatest' : 'fwNoRelease';
+  }
+  if (status) plan = updatePlan(status, latest);
+  refreshButtons();
+  renderFw();
+}
+
+$('#fwUpdate').addEventListener('click', async () => {
+  if (plan?.state !== 'available' || !ch.ota) return;
+  const p = plan, version = latest.version, bar = $('#fwProgress');
+  updating = true;
+  refreshButtons();
+  try {
+    fwMsg('fwDownloading', '', { version });
+    const r = await fetch(`fw/${p.file}`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const image = new Uint8Array(await r.arrayBuffer());
+    // spec "Проверка SHA-256": a damaged download is never sent
+    if (image.length !== p.size || (await sha256Hex(image)) !== p.sha256) { fwMsg('fwBadImage', 'err'); return; }
+    bar.value = 0;
+    bar.hidden = false;
+    // Big chunks need ATT MTU 247. If Chrome did not get it, the very first chunk is refused (a long write the remote
+    // does not take): start over with chunks that fit MTU 23 — slower, but it goes through.
+    const send = async (chunk) => {
+      await gatt(() => ch.ota.writeValueWithResponse(otaBegin(p.slot, image.length, p.sha256)));
+      let shown = -1;
+      for (const c of otaChunks(image, chunk)) {
+        try {
+          await gatt(() => ch.ota.writeValueWithResponse(c.payload));
+        } catch (e) {
+          if (c.offset === 0 && chunk > OTA.chunkSmall && device?.gatt?.connected) return false;
+          throw e;
+        }
+        const percent = Math.floor(((c.offset + c.payload.length - 5) * 100) / image.length);
+        if (percent !== shown) { shown = percent; bar.value = percent; fwMsg('fwSending', '', { percent }); }
+      }
+      return true;
+    };
+    if (!(await send(OTA.chunk))) await send(OTA.chunkSmall);
+    await gatt(() => ch.ota.writeValueWithResponse(otaEnd())); // the remote checks SHA-256 and switches off
+    updated = true;
+    fwMsg('fwDone', 'ok', { version });
+  } catch (e) {
+    fwMsg('fwFailed', 'err', { error: e?.message ?? e });
+  } finally {
+    updating = false;
+    bar.hidden = true;
+    refreshButtons();
+  }
+});
 
 fillForm(defaults());
 for (const k of ['a', 'b']) { renderPickers(k); sel(k, 'action').value = DEFAULT_ACTION[k]; applyPreset(k); }
 showManual();
 applyLang();
+loadLatest();
 </script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
   Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN,
+  OTA, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 import { DEVICES, findPreset } from '../devices.js';
@@ -117,8 +118,9 @@ test('i18n: every key used by validate exists', () => {
 
 test('status: version and battery volts', () => {
   assert.deepEqual(decodeStatus(Uint8Array.from([1, 0, 4, 0, 0x39, 0x0b])), {
-    proto: 1, firmware: '0.4.0', batteryV: 2.873,
+    proto: 1, firmware: '0.4.0', batteryV: 2.873, activeSlot: null, // before 0.5.0: no slot, no update over the air
   });
+  assert.equal(decodeStatus(Uint8Array.from([1, 0, 4, 0, 0x39, 0x0b, 1])).activeSlot, 1);
 });
 
 test('test payload: button + unsaved block', () => {
@@ -206,4 +208,105 @@ test('device list: presets are found again by protocol, address and command', ()
   for (const t of Object.values(DEVICES)) for (const b of Object.values(t.brands)) for (const m of Object.values(b.models))
     for (const c of Object.values(m.buttons))
       assert.equal(validate({ a: { assigned: true, protocol: IRP.NEC, ...c }, b: defaults().b }), null);
+});
+
+// ---- firmware update ----
+
+test('UUID of ota', () => {
+  assert.equal(UUID.ota, 'd5e80006-b2f6-4b31-98c6-7923e11860fc');
+});
+
+test('compareVersions', () => {
+  assert.equal(compareVersions('0.4.0', '0.3.0'), 1);
+  assert.equal(compareVersions('0.3.0', '0.4.0'), -1);
+  assert.equal(compareVersions('0.10.0', '0.9.9'), 1);
+  assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
+});
+
+const SHA_A = 'a'.repeat(64), SHA_B = 'b'.repeat(64);
+const LATEST = {
+  version: '0.5.0', notes: 'Faster repeat',
+  slots: {
+    A: { file: 'ulpanir-0.5.0-slotA.bin', size: 162672, sha256: SHA_A },
+    B: { file: 'ulpanir-0.5.0-slotB.bin', size: 162672, sha256: SHA_B },
+  },
+};
+
+test('parseLatest: release.py output accepted, broken files rejected', () => {
+  assert.equal(parseLatest(LATEST).version, '0.5.0');
+  assert.throws(() => parseLatest(null), /errLatest/);
+  assert.throws(() => parseLatest({ ...LATEST, version: 'v0.5' }), /errLatest/);
+  const bigger = structuredClone(LATEST); bigger.slots.B.size = OTA.slotSize + 1;
+  assert.throws(() => parseLatest(bigger), /errLatest/);
+  const path = structuredClone(LATEST); path.slots.A.file = '../x.bin';
+  assert.throws(() => parseLatest(path), /errLatest/);
+  const noB = structuredClone(LATEST); delete noB.slots.B;
+  assert.throws(() => parseLatest(noB), /errLatest/);
+});
+
+const st = (firmware, batteryV, activeSlot) => ({ proto: 1, firmware, batteryV, activeSlot });
+
+test('updatePlan: spec scenarios', () => {
+  // "Есть новая версия": 0.4.0 on the remote, release 0.5.0, running from A -> image for B
+  const p = updatePlan(st('0.4.0', 3.0, 0), LATEST);
+  assert.equal(p.state, 'available');
+  assert.equal(p.slot, 1);
+  assert.equal(p.slotName, 'B');
+  assert.equal(p.file, 'ulpanir-0.5.0-slotB.bin');
+  assert.equal(p.sha256, SHA_B);
+  // running from B -> image for A
+  assert.equal(updatePlan(st('0.4.0', 3.0, 1), LATEST).file, 'ulpanir-0.5.0-slotA.bin');
+  // "Версия актуальна" (and a newer remote than the release)
+  assert.equal(updatePlan(st('0.5.0', 3.0, 0), LATEST).state, 'upToDate');
+  assert.equal(updatePlan(st('0.6.0', 3.0, 0), LATEST).state, 'upToDate');
+  // "Релизы недоступны"
+  assert.equal(updatePlan(st('0.4.0', 3.0, 0), null).state, 'noRelease');
+  // firmware before 0.4.0: no bootloader, only by cable
+  assert.equal(updatePlan(st('0.3.0', 3.0, null), LATEST).state, 'noOta');
+  // "Батарейка села": below 2.7 V
+  assert.equal(updatePlan(st('0.4.0', 2.69, 0), LATEST).state, 'lowBattery');
+  assert.equal(updatePlan(st('0.4.0', 2.7, 0), LATEST).state, 'available');
+});
+
+test('otaBegin: documented example (159 124 bytes into slot B)', () => {
+  const sha = hexToBytes('00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff');
+  const b = otaBegin(1, 159124, sha);
+  assert.equal(b.length, 38);
+  assert.deepEqual([...b.slice(0, 6)], [0x01, 0x01, 0x94, 0x6d, 0x02, 0x00]);
+  assert.deepEqual([...b.slice(6)], [...sha]);
+  assert.deepEqual([...otaBegin(0, 4, 'ff'.repeat(32)).slice(6, 8)], [0xff, 0xff]); // hex string accepted
+});
+
+test('otaChunks: in order from 0, 236 bytes, last one shorter, image rebuilt exactly', () => {
+  const image = new Uint8Array(1001).map((_, i) => (i * 7) & 0xff);
+  const chunks = [...otaChunks(image)];
+  assert.equal(chunks.length, Math.ceil(1001 / OTA.chunk));
+  assert.deepEqual([...chunks[1].payload.slice(0, 5)], [0x02, 0xec, 0x00, 0x00, 0x00]); // offset 236
+  for (const c of chunks.slice(0, -1)) {
+    assert.equal(c.payload.length, 5 + OTA.chunk);
+    assert.equal((c.payload.length - 5) % 4, 0); // the remote wants multiples of 4 except the last
+  }
+  assert.ok(3 + chunks[0].payload.length <= 247); // ATT MTU of the remote
+  const rebuilt = new Uint8Array(image.length);
+  for (const c of chunks) rebuilt.set(c.payload.subarray(5), c.offset);
+  assert.deepEqual(rebuilt, image);
+  assert.deepEqual([...otaEnd()], [0x03]);
+});
+
+test('otaChunks: fallback chunks fit ATT MTU 23 and are multiples of 4', () => {
+  const image = new Uint8Array(1001).map((_, i) => i & 0xff);
+  const chunks = [...otaChunks(image, OTA.chunkSmall)];
+  for (const c of chunks) assert.ok(3 + c.payload.length <= 23);
+  for (const c of chunks.slice(0, -1)) assert.equal((c.payload.length - 5) % 4, 0);
+  const rebuilt = new Uint8Array(image.length);
+  for (const c of chunks) rebuilt.set(c.payload.subarray(5), c.offset);
+  assert.deepEqual(rebuilt, image);
+});
+
+test('sha256Hex: known vector, and a changed byte is caught', async () => {
+  assert.equal(await sha256Hex(new TextEncoder().encode('abc')),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  const img = new Uint8Array(5000).fill(7), want = await sha256Hex(img);
+  img[4000] ^= 1;
+  assert.notEqual(await sha256Hex(img), want); // the page compares and sends nothing on a mismatch
 });

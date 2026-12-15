@@ -5,7 +5,7 @@
 #include "settings.h"
 
 #define PROTO_VERSION    1
-#define PROTO_STATUS_LEN 6
+#define PROTO_STATUS_LEN 7 /* version, fw major.minor.patch, battery_mv u16, active_slot */
 #define PROTO_NAME_LEN   12 /* "UlpanIR_XXXX" */
 
 typedef enum {
@@ -14,6 +14,7 @@ typedef enum {
     PROTO_UUID_STATUS = 3,
     PROTO_UUID_PING = 4,
     PROTO_UUID_TEST = 5,
+    PROTO_UUID_OTA = 6, /* firmware update, src/ota.h */
 } proto_uuid_t;
 
 /* 128-bit UUID d5e8000N-b2f6-4b31-98c6-7923e11860fc, little-endian byte order of the BLE stack. */
@@ -24,7 +25,8 @@ void proto_uuid(proto_uuid_t which, uint8_t out[16]);
 const char *proto_config_write(const uint8_t *buf, size_t len, settings_t *work,
                                const char *(*save)(const settings_t *));
 void proto_config_read(const settings_t *work, uint8_t out[SETTINGS_BLOCK_LEN]);
-void proto_status(uint16_t battery_mv, uint8_t out[PROTO_STATUS_LEN]);
+/* active_slot: slot the firmware runs from (0 = A, 1 = B); the page sends the image for the other one. */
+void proto_status(uint16_t battery_mv, uint8_t active_slot, uint8_t out[PROTO_STATUS_LEN]);
 /* test write: 1 byte (button) or 16 bytes (button + block v2); fills *code to send, stores nothing. */
 const char *proto_test_write(const uint8_t *buf, size_t len, const settings_t *work, button_code_t *code);
 /* Advertised name from the BLE address (stored least significant byte first). */
