@@ -16,12 +16,17 @@ static int fails;
 #define FLASH_SIZE 0x70000
 static uint8_t flash[FLASH_SIZE];
 static int erase_calls, fail_erase, fail_write, bad_align;
+/* Each word may be programmed once after an erase: on CH592 a second program of the same word (even 0xFFFFFFFF first,
+ * then the value) left a bit unprogrammed — board v0.1, 15.12.2026, slot A first word 0x1244206F instead of 0x1240206F. */
+static uint8_t programmed[FLASH_SIZE / 4];
+static int double_writes, stuck_bit; /* stuck_bit: the next write leaves bit 18 of its first word set */
 
 static int f_erase(uint32_t addr, uint32_t len) {
     erase_calls++;
     if (addr % OTA_BLOCK || len % OTA_BLOCK || addr + len > FLASH_SIZE) bad_align++;
     if (fail_erase) return 1;
     memset(flash + addr, 0xFF, len);
+    memset(programmed + addr / 4, 0, len / 4);
     return 0;
 }
 static int f_write(uint32_t addr, const uint32_t *buf, uint32_t len) {
@@ -29,6 +34,11 @@ static int f_write(uint32_t addr, const uint32_t *buf, uint32_t len) {
     if (fail_write) return 1;
     const uint8_t *b = (const uint8_t *)buf;
     for (uint32_t i = 0; i < len; i++) flash[addr + i] &= b[i];
+    for (uint32_t i = 0; i < len / 4; i++) double_writes += programmed[addr / 4 + i]++ > 0;
+    if (stuck_bit) {
+        stuck_bit = 0;
+        flash[addr + 2] |= 0x04;
+    }
     return 0;
 }
 static void f_read(uint32_t addr, void *buf, uint32_t len) { memcpy(buf, flash + addr, len); }
@@ -39,6 +49,7 @@ static uint8_t image[150001]; /* odd size: the last chunk is not a multiple of 4
 static void reset_flash(void) {
     memset(flash, 0xA5, sizeof(flash)); /* old contents everywhere */
     erase_calls = fail_erase = fail_write = bad_align = 0;
+    memset(programmed, 1, sizeof(programmed)); /* old contents: programmed until erased */
 }
 
 static void make_image(uint32_t size, uint8_t sha[SHA256_LEN]) {
@@ -277,7 +288,26 @@ static void test_first_word_write_fails(void) {
     CHECK(cmd_end(&o, rec, &staged) != NULL && !staged);
 }
 
+/* The first word reads back wrong after `end` writes it (a bit left unprogrammed): rejected, nothing staged, and the
+ * slot is left unrunnable (its first block erased) — a wrong `j` there must never be started. */
+static void test_first_word_reads_back_wrong(void) {
+    reset_flash();
+    uint8_t sha[SHA256_LEN], rec[SLOT_RECORD_LEN];
+    bool staged = true;
+    uint32_t first;
+    make_image(1000, sha);
+    ota_t o;
+    ota_init(&o, &FL, SLOT_B);
+    CHECK(cmd_begin(&o, SLOT_A, 1000, sha) == NULL);
+    CHECK(send_all(&o, 1000, 236) == NULL);
+    stuck_bit = 1;
+    CHECK(cmd_end(&o, rec, &staged) != NULL && !staged);
+    memcpy(&first, flash + SLOT_A_ADDR, 4);
+    CHECK(first == 0xFFFFFFFFu);
+}
+
 int main(void) {
+    test_first_word_reads_back_wrong();
     test_first_word_last();
     test_first_word_write_fails();
     test_full_upload();
@@ -289,6 +319,7 @@ int main(void) {
     test_restart_after_interruption();
     test_flash_errors();
     test_unknown();
+    CHECK(double_writes == 0); /* no word of a slot is programmed twice without an erase */
     printf("test_ota: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }
