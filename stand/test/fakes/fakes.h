@@ -190,7 +190,7 @@ class FakeBle : public core::Ble {
   explicit FakeBle(Journal &j) : j_(j) {}
 
   bool found = true;
-  std::string name = "IR-Remote-1A2B";
+  std::string name = "UlpanIR_1A2B";
   int rssi = -61;
   bool is_connected = false;
   std::vector<uint8_t> config = {1, 1, 0x32, 0, 2, 1, 0x32, 0, 3, 3, 0};

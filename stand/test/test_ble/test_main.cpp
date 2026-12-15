@@ -19,7 +19,7 @@ void test_write_codes() {
   r->io.send("#ble connect\n#ble write config 0101320002013200030300\n#ble read config\n#ble close\n");
   r->run();
   TEST_ASSERT_EQUAL_STRING(
-      "# ble: подключён IR-Remote-1A2B rssi=-61\n# ble: записано config\n"
+      "# ble: подключён UlpanIR_1A2B rssi=-61\n# ble: записано config\n"
       "# ble: config 0101320002013200030300\n# ble: отключён\n",
       r->out.all.c_str());
   TEST_ASSERT_FALSE(r->ble.connected());
@@ -28,7 +28,7 @@ void test_write_codes() {
 void test_read_status() {
   r->io.send("#ble connect 3000\n#ble read status\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# ble: подключён IR-Remote-1A2B rssi=-61\n# ble: status 01000100e40c\n",
+  TEST_ASSERT_EQUAL_STRING("# ble: подключён UlpanIR_1A2B rssi=-61\n# ble: status 01000100e40c\n",
                            r->out.all.c_str());
 }
 
@@ -45,7 +45,7 @@ void test_rejected() {
   r->ble.reject = true;
   r->io.send("#ble connect\n#ble write test 00\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# ble: подключён IR-Remote-1A2B rssi=-61\n# ble: отклонено test\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# ble: подключён UlpanIR_1A2B rssi=-61\n# ble: отклонено test\n", r->out.all.c_str());
 }
 
 void test_bad_arguments() {

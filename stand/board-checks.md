@@ -72,7 +72,7 @@ UART снята (design §7, гипотеза).
 | Что | Как | Ожидаем | Итог |
 |---|---|---|---|
 | «Пульт не в режиме настройки» (stand-test) | пульт выключен, `#ble connect 3000` | через 3 с `# ble: не найден` | |
-| «Запись кодов» (stand-test) | `#press ab 4500`, `#ble connect`, `#ble write config 0101320002013200030300`, `#ble read config`, `#ble close` | `подключён IR-Remote-…`, `записано config`, `config 0101320002013200030300`, `отключён` | |
+| «Запись кодов» (stand-test) | `#press ab 4500`, `#ble connect`, `#ble write config 0101320002013200030300`, `#ble read config`, `#ble close` | `подключён UlpanIR_…`, `записано config`, `config 0101320002013200030300`, `отключён` | |
 
 ## 8.7 Сценарий целиком
 

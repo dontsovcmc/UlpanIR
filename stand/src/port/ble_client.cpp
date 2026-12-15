@@ -13,7 +13,7 @@ const char *CHR_UUID[4] = {
     "d5e80004-b2f6-4b31-98c6-7923e11860fc",  // ping
     "d5e80005-b2f6-4b31-98c6-7923e11860fc",  // test
 };
-const char *NAME_PREFIX = "IR-Remote-";
+const char *NAME_PREFIX = "UlpanIR_";
 
 }  // namespace
 
