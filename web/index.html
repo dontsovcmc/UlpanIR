@@ -306,7 +306,7 @@
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
-  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA,
+  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset } from './devices.js';
@@ -655,7 +655,7 @@ form.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', 
 
 function onTick() {
   const action = session.tick(Date.now());
-  if (action === 'ping') gatt(() => ch.ping.writeValueWithoutResponse(Uint8Array.of(0))).catch(() => {});
+  if (action === 'ping') gatt(() => ch.ping.writeValueWithoutResponse(Uint8Array.of(PING.KEEP))).catch(() => {});
   if (action === 'warn') showWarning();
   if (action === 'disconnect') { hideWarning(); disconnect(); status('disconnectedNoAnswer', 'err'); }
 }
@@ -672,12 +672,18 @@ $('#stop').addEventListener('click', () => { hideWarning(); disconnect(); status
 $('#longSession').addEventListener('cancel', (e) => e.preventDefault());
 $('#disconnect').addEventListener('click', () => { disconnect(); status(''); });
 
+// The remote is asked to end its config mode first (it stops blinking and switches off), then the link is closed;
+// no answer within 1.5 s (link already gone, update in progress) -> closed anyway.
 function disconnect() {
   updated = false;
   session.stop();
   clearInterval(sessionTimer);
   setConnected(false); // first: the disconnect event must not look like a lost remote
-  if (device?.gatt?.connected) device.gatt.disconnect();
+  const d = device, ping = ch.ping;
+  if (!d?.gatt?.connected) return;
+  const off = ping ? gatt(() => ping.writeValueWithResponse(Uint8Array.of(PING.OFF))) : Promise.resolve();
+  Promise.race([off, new Promise((r) => setTimeout(r, 1500))]).catch(() => {})
+    .finally(() => { if (d.gatt.connected) d.gatt.disconnect(); });
 }
 function onDisconnected() {
   if (!connected) return; // the page disconnected it itself

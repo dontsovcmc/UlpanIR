@@ -11,6 +11,10 @@ export const UUID = {
   ota: uuid(6), // firmware update, firmware 0.5.0 and later
 };
 
+// ping payloads: KEEP extends the config mode by 60 s, OFF ends it (the page's "Disconnect"; firmware 0.5.1 and later,
+// older firmware takes it as a ping).
+export const PING = { KEEP: 0, OFF: 1 };
+
 export const BLOCK_LEN = 15;
 export const VERSION = 2;
 const BUTTON_LEN = 7; // flags u8, address u32, command u16
