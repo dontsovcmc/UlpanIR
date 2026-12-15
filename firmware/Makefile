@@ -65,7 +65,9 @@ APP_OBJ = $(patsubst src/%.c,$(BUILD)/$(APP)/%.o,$(APP_SRC))
 SDK_OBJ = $(patsubst $(SDK)/%.c,$(BUILD)/sdk/%.o,$(SDK_SRC)) $(BUILD)/sdk/startup.o
 ifeq ($(APP),remote)
 SDK_OBJ += $(BUILD)/sdk/ble_task_scheduler.o
-LIBS = -L$(BLE)/LIB -lCH59xBLE -lISP592
+# The WCH file name is upper case (LIBCH59xBLE.a): -lCH59xBLE finds it only on case-insensitive disks (macOS), not on
+# Linux (CI), so it goes in by path.
+LIBS = $(BLE)/LIB/LIBCH59xBLE.a -lISP592
 else
 LIBS = -lISP592
 endif
