@@ -76,7 +76,8 @@ OUT = $(BUILD)/$(APP)
 ifeq ($(APP),remote)
 # Application linked twice: for slot A and for slot B (code is not position independent, design.md decision 2).
 # remote.bin is what the cable writes from address 0: bootloader padded to 16 KB + slot A.
-BOOT_OBJ = $(BUILD)/boot/boot.o $(BUILD)/$(APP)/slot.o $(BUILD)/$(APP)/settings.o $(BUILD)/sdk/startup.o \
+# Own startup (boot/start.S): main in machine mode, so the application's startup may write its CSRs.
+BOOT_OBJ = $(BUILD)/boot/start.o $(BUILD)/boot/boot.o $(BUILD)/$(APP)/slot.o $(BUILD)/$(APP)/settings.o \
            $(BUILD)/sdk/StdPeriphDriver/CH59x_sys.o
 
 all: $(OUT).bin $(OUT).hex $(OUT)-B.bin
@@ -85,6 +86,9 @@ all: $(OUT).bin $(OUT).hex $(OUT)-B.bin
 $(BUILD)/boot/%.o: boot/%.c src/slot.h Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD)/boot/start.o: boot/start.S Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(ARCH) -x assembler-with-cpp -c $< -o $@
 $(BUILD)/boot.elf: $(BOOT_OBJ) ld/boot.ld ld/sections.ld
 	$(CC) $(LDFLAGS) -T boot.ld -Wl,-Map=$(BUILD)/boot.map $(BOOT_OBJ) -o $@ -lISP592
 # Only the flash sections: an empty .data keeps its RAM address as load address and objcopy would pad up to it.
