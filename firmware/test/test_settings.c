@@ -26,7 +26,7 @@ static void test_defaults(void) {
 static void test_parse_example(void) {
     settings_t s;
     CHECK(settings_parse(EXAMPLE, sizeof(EXAMPLE), &s) == NULL);
-    CHECK(s.a.assigned && !s.a.extended && s.a.address == 0x32 && s.a.command == 0x02);
+    CHECK(s.a.assigned && s.a.protocol == IRP_NEC && s.a.address == 0x32 && s.a.command == 0x02);
     CHECK(s.b.assigned && s.b.address == 0x32 && s.b.command == 0x03);
     CHECK(s.repeat_hz == 3 && s.repeat_mode == REPEAT_FULL_FRAME);
 }
@@ -34,7 +34,7 @@ static void test_parse_example(void) {
 static void test_roundtrip_extended(void) {
     settings_t s, t;
     settings_defaults(&s);
-    s.a = (button_code_t){.assigned = true, .extended = true, .address = 0xBEEF, .command = 0x7A};
+    s.a = (button_code_t){.assigned = true, .protocol = IRP_NECEXT, .address = 0xBEEF, .command = 0x7A};
     s.repeat_hz = 10;
     s.repeat_mode = REPEAT_NEC_CODE;
     uint8_t buf[SETTINGS_BLOCK_LEN];
@@ -68,7 +68,7 @@ static void test_validation(void) {
     CHECK(settings_parse(EXAMPLE, 12, &s) != NULL);
     CHECK(memcmp(&s, &before, sizeof(s)) == 0); /* rejected: output untouched */
     CHECK(parse_mod(0, 2) != NULL);
-    CHECK(parse_mod(1, 0x09) != NULL); /* bit 3 is unknown (bit 2 is Panasonic) */
+    CHECK(parse_mod(1, 0x21) != NULL); /* bit 5 is unused */
     CHECK(parse_mod(5, 0x81) != NULL);
     CHECK(parse_mod(3, 0x01) != NULL); /* A: address 0x0132 without 16-bit flag */
     CHECK(parse_mod(9, 0) != NULL);
@@ -131,26 +131,30 @@ static void test_record(void) {
     CHECK(!settings_record_unpack(torn, &out) && !out.a.assigned);
 }
 
-static void test_panasonic_flag(void) {
-    /* A = Panasonic power: flags 0x05 (assigned + panasonic), address 0x0100, command 0xBC; B = not assigned */
-    const uint8_t blk[SETTINGS_BLOCK_LEN] = {0x01, 0x05, 0x00, 0x01, 0xBC, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00};
+static void test_kaseikyo_protocol(void) {
+    /* A = Panasonic power: flags 0x17 (assigned + protocol 11 = Kaseikyo), address 0x0100, command 0xBC; B = not assigned */
+    const uint8_t blk[SETTINGS_BLOCK_LEN] = {0x01, 0x17, 0x00, 0x01, 0xBC, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00};
     settings_t s, t;
     CHECK(settings_parse(blk, sizeof(blk), &s) == NULL);
-    CHECK(s.a.assigned && s.a.panasonic && !s.a.extended && s.a.address == 0x0100 && s.a.command == 0xBC);
+    CHECK(s.a.assigned && s.a.protocol == IRP_KASEIKYO && s.a.address == 0x0100 && s.a.command == 0xBC);
     uint8_t out[SETTINGS_BLOCK_LEN];
     settings_serialize(&s, out);
     CHECK(memcmp(out, blk, sizeof(blk)) == 0);
-    CHECK(settings_parse(out, sizeof(out), &t) == NULL && t.a.panasonic);
+    CHECK(settings_parse(out, sizeof(out), &t) == NULL && t.a.protocol == IRP_KASEIKYO);
     uint8_t bad[SETTINGS_BLOCK_LEN];
     memcpy(bad, blk, sizeof(bad));
-    bad[1] = 0x07; /* 16-bit NEC and Panasonic together */
+    bad[1] = 0x05; /* protocol 2 (NEC42): Flipper has it, this firmware does not send it */
     CHECK(settings_parse(bad, sizeof(bad), &t) != NULL);
-    bad[1] = 0x09; /* unknown bit 3 */
+    bad[1] = 0x1F; /* protocol 15: not defined */
     CHECK(settings_parse(bad, sizeof(bad), &t) != NULL);
+    bad[1] = 0x21; /* bit 5 is unused */
+    CHECK(settings_parse(bad, sizeof(bad), &t) != NULL);
+    bad[1] = 0x03; /* protocol 1 = NECext, as before */
+    CHECK(settings_parse(bad, sizeof(bad), &t) == NULL && t.a.protocol == IRP_NECEXT);
 }
 
 int main(void) {
-    test_panasonic_flag();
+    test_kaseikyo_protocol();
     test_defaults();
     test_parse_example();
     test_roundtrip_extended();

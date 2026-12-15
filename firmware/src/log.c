@@ -10,8 +10,8 @@ void log_init(void) {
 
 static void log_button(const char *name, const button_code_t *c) {
     if (c->assigned)
-        printf(" %s=%s0x%0*X/0x%02X", name, c->panasonic ? "pan:" : c->extended ? "ext:" : "",
-               (c->extended || c->panasonic) ? 4 : 2, c->address, c->command);
+        printf(" %s=%s:0x%0*X/0x%02X", name, ir_protocol_name(c->protocol), c->protocol == IRP_NEC ? 2 : 4, c->address,
+               c->command);
     else
         printf(" %s=none", name);
 }

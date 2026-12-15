@@ -9,7 +9,7 @@
 #include "ir_tx.h"
 #include "log.h"
 #include "nec.h"
-#include "panasonic.h"
+#include "ir_encode.h"
 #include "proto.h"
 #include "settings_store.h"
 
@@ -113,10 +113,9 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
             LOG("ble: test skipped, frame in progress");
             return SUCCESS;
         }
-        LOG("ble: test %c %s frame 0x%X/0x%02X", val[0] ? 'B' : 'A', code.panasonic ? "Panasonic" : "NEC", code.address,
+        LOG("ble: test %c %s frame 0x%X/0x%02X", val[0] ? 'B' : 'A', ir_protocol_name(code.protocol), code.address,
             code.command);
-        if (code.panasonic) panasonic_encode(code.address, code.command, &test_frame);
-        else nec_encode(code.address, code.command, code.extended, &test_frame);
+        ir_encode(&code, &test_frame);
         ir_tx_start(&test_frame, true);
         return SUCCESS;
     }

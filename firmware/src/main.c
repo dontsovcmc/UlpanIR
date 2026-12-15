@@ -9,7 +9,7 @@
 #include "ir_tx.h"
 #include "log.h"
 #include "nec.h"
-#include "panasonic.h"
+#include "ir_encode.h"
 #include "power.h"
 #include "remote.h"
 #include "settings_store.h"
@@ -21,10 +21,8 @@ static void send(const out_t *o) {
         nec_encode_repeat(&frame);
     } else if (o->kind == OUT_UNASSIGNED) {
         nec_encode(0, 0, false, &frame); /* only the duration of a full frame is used */
-    } else if (o->code.panasonic) {
-        panasonic_encode(o->code.address, o->code.command, &frame);
     } else {
-        nec_encode(o->code.address, o->code.command, o->code.extended, &frame);
+        ir_encode(&o->code, &frame);
     }
     ir_tx_start(&frame, o->kind != OUT_UNASSIGNED); /* no code: indicator flash, no IR */
 }
@@ -62,8 +60,8 @@ int main(void) {
     LOG("boot: UlpanIR fw %d.%d.%d", FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_VERSION_PATCH);
 #if defined(TEST_CODES) && TEST_CODES
     if (!settings.a.assigned && !settings.b.assigned) {
-        settings.a = (button_code_t){true, false, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND, false};
-        settings.b = (button_code_t){true, false, TEST_CODE_B_ADDRESS, TEST_CODE_B_COMMAND, false};
+        settings.a = (button_code_t){true, IRP_NEC, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND};
+        settings.b = (button_code_t){true, IRP_NEC, TEST_CODE_B_ADDRESS, TEST_CODE_B_COMMAND};
     }
 #endif
     log_settings(stored ? "settings" : "settings (flash empty or damaged)", &settings);
@@ -98,7 +96,7 @@ int main(void) {
             else if (o.kind == OUT_REPEAT)
                 LOG("%lu ms: %c NEC repeat", now, a.button == BTN_A ? 'A' : 'B');
             else
-                LOG("%lu ms: %c %s frame 0x%X/0x%02X", now, a.button == BTN_A ? 'A' : 'B', o.code.panasonic ? "Panasonic" : "NEC",
+                LOG("%lu ms: %c %s frame 0x%X/0x%02X", now, a.button == BTN_A ? 'A' : 'B', ir_protocol_name(o.code.protocol),
                     o.code.address, o.code.command);
             send(&o);
         } else if (o.kind != OUT_NONE) {

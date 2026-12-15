@@ -1,6 +1,7 @@
 /* Host unit tests for the Panasonic 48-bit encoder (no hardware). Build: make -C firmware test */
 #include <stdio.h>
 #include "panasonic.h"
+#include "ir_encode.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -38,7 +39,16 @@ static void test_total_duration_fits_the_period(void) {
 
 static void test_null(void) { CHECK(panasonic_encode(0, 0, NULL) == -1); }
 
+static void test_ir_encode_by_protocol(void) {
+    nec_frame_t f, g;
+    button_code_t nec = {true, IRP_NEC, 0x32, 0x02}, ext = {true, IRP_NECEXT, 0x1234, 0x03}, kas = {true, IRP_KASEIKYO, 0x0100, 0xBC};
+    CHECK(ir_encode(&nec, &f) == nec_encode(0x32, 0x02, false, &g) && f.count == g.count);
+    CHECK(ir_encode(&ext, &f) == nec_encode(0x1234, 0x03, true, &g));
+    CHECK(ir_encode(&kas, &f) == panasonic_encode(0x0100, 0xBC, &g) && f.count == 99);
+}
+
 int main(void) {
+    test_ir_encode_by_protocol();
     test_bytes_tv_power();
     test_frame_layout();
     test_total_duration_fits_the_period();

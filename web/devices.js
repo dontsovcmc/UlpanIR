@@ -14,6 +14,8 @@
 // bits in the other bit order). There is no file for TZZ00000009A itself: NOT verified on this TV.
 // Power is ONE toggle key: the same code switches the TV on and off.
 
+import { IRP } from './protocol.js';
+
 export const DEVICES = {
   projector: {
     brands: {
@@ -41,7 +43,7 @@ export const DEVICES = {
             name: 'TZZ00000009A',
             note: 'notePanasonic',
             buttons: {
-              powerToggle: { protocol: 'panasonic', address: 0x0100, command: 0xbc },
+              powerToggle: { protocol: IRP.KASEIKYO, address: 0x0100, command: 0xbc },
             },
           },
         },
@@ -52,13 +54,12 @@ export const DEVICES = {
 
 /** Which preset (type/brand/model/action) a decoded button code equals, or null for a custom code. */
 export function findPreset(code) {
-  if (!code || !code.assigned || code.extended) return null;
-  const protocol = code.panasonic ? 'panasonic' : 'nec';
+  if (!code || !code.assigned) return null;
   for (const [type, t] of Object.entries(DEVICES)) {
     for (const [brand, b] of Object.entries(t.brands)) {
       for (const [model, m] of Object.entries(b.models)) {
         for (const [action, c] of Object.entries(m.buttons)) {
-          if ((c.protocol ?? 'nec') === protocol && c.address === code.address && c.command === code.command)
+          if ((c.protocol ?? IRP.NEC) === code.protocol && c.address === code.address && c.command === code.command)
             return { type, brand, model, action };
         }
       }

@@ -112,9 +112,8 @@
           <button type="button" data-test="0" data-i18n="sendA" disabled>Send code A</button>
           <div class="manual" data-manual hidden>
             <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
-            <label><span data-i18n="protocol"></span> <select name="protocol"><option value="nec" data-i18n="protoNec">NEC</option><option value="panasonic" data-i18n="protoPanasonic">Panasonic (48 bit)</option></select></label>
+            <label><span data-i18n="protocol"></span> <select name="protocol"><option value="0">NEC</option><option value="1">NECext</option><option value="11">Kaseikyo</option></select></label>
             <label><span data-i18n="address"></span> <input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
-            <label class="inline"><input type="checkbox" name="extended"> <span data-i18n="extended"></span></label>
             <label><span data-i18n="command"></span> <input type="text" name="command" placeholder="0x02" autocomplete="off"></label>
             <p class="muted mono" data-preview>—</p>
           </div>
@@ -131,9 +130,8 @@
           <button type="button" data-test="1" data-i18n="sendB" disabled>Send code B</button>
           <div class="manual" data-manual hidden>
             <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
-            <label><span data-i18n="protocol"></span> <select name="protocol"><option value="nec" data-i18n="protoNec">NEC</option><option value="panasonic" data-i18n="protoPanasonic">Panasonic (48 bit)</option></select></label>
+            <label><span data-i18n="protocol"></span> <select name="protocol"><option value="0">NEC</option><option value="1">NECext</option><option value="11">Kaseikyo</option></select></label>
             <label><span data-i18n="address"></span> <input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
-            <label class="inline"><input type="checkbox" name="extended"> <span data-i18n="extended"></span></label>
             <label><span data-i18n="command"></span> <input type="text" name="command" placeholder="0x03" autocomplete="off"></label>
             <p class="muted mono" data-preview>—</p>
           </div>
@@ -170,8 +168,8 @@
 
 <script type="module">
 import {
-  UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, necBytes,
-  hex, parseHex, panasonicBytes,
+  UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
+  hex, parseHex, frameBytes, PROTOCOLS, IRP,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset } from './devices.js';
@@ -244,8 +242,7 @@ function readForm() {
     const f = form.querySelector(`[data-btn=${k}]`);
     s[k] = {
       assigned: f.querySelector('[name=assigned]').checked,
-      extended: f.querySelector('[name=extended]').checked,
-      panasonic: f.querySelector('[name=protocol]').value === 'panasonic',
+      protocol: Number(f.querySelector('[name=protocol]').value),
       address: parseHex(f.querySelector('[name=address]').value),
       command: parseHex(f.querySelector('[name=command]').value),
     };
@@ -260,9 +257,8 @@ function fillForm(s) {
   for (const k of ['a', 'b']) {
     const f = form.querySelector(`[data-btn=${k}]`), c = s[k];
     f.querySelector('[name=assigned]').checked = c.assigned;
-    f.querySelector('[name=extended]').checked = c.extended;
-    f.querySelector('[name=protocol]').value = c.panasonic ? 'panasonic' : 'nec';
-    f.querySelector('[name=address]').value = c.assigned ? fmt(c.address, c.extended || c.panasonic ? 4 : 2) : '';
+    f.querySelector('[name=protocol]').value = String(c.protocol);
+    f.querySelector('[name=address]').value = c.assigned ? fmt(c.address, c.protocol === IRP.NEC ? 2 : 4) : '';
     f.querySelector('[name=command]').value = c.assigned ? fmt(c.command, 2) : '';
   }
   form.repeatHz.value = s.repeatHz;
@@ -279,9 +275,9 @@ function preview() {
   for (const k of ['a', 'b']) {
     const c = s[k], p = form.querySelector(`[data-btn=${k}] [data-preview]`);
     const valid = c.assigned && !Number.isNaN(c.address) && !Number.isNaN(c.command) &&
-      c.address <= (c.extended || c.panasonic ? 0xffff : 0xff) && c.command <= 0xff;
+      c.address <= (c.protocol === IRP.NEC ? 0xff : 0xffff) && c.command <= 0xff;
     p.textContent = !c.assigned ? tr('notAssignedPreview')
-      : valid ? (c.panasonic ? tr('panasonicFrame', { bytes: hex(panasonicBytes(c)) }) : tr('necFrame', { bytes: hex(necBytes(c)) })) : '—';
+      : valid ? tr('frame', { protocol: PROTOCOLS.find((x) => x.id === c.protocol).name, bytes: hex(frameBytes(c)) }) : '—';
   }
   const err = validate(s);
   $('#block').textContent = err ? errText(err) : hex(encodeBlock(s));
@@ -318,9 +314,8 @@ function applyPreset(k) {
   const model = DEVICES[sel(k, 'type').value].brands[sel(k, 'brand').value].models[sel(k, 'model').value];
   const c = model.buttons[action], f = panelOf(k);
   f.querySelector('[name=assigned]').checked = true;
-  f.querySelector('[name=extended]').checked = false;
-  f.querySelector('[name=protocol]').value = c.protocol ?? 'nec';
-  f.querySelector('[name=address]').value = fmt(c.address, c.protocol === 'panasonic' ? 4 : 2);
+  f.querySelector('[name=protocol]').value = String(c.protocol ?? IRP.NEC);
+  f.querySelector('[name=address]').value = fmt(c.address, (c.protocol ?? IRP.NEC) === IRP.NEC ? 2 : 4);
   f.querySelector('[name=command]').value = fmt(c.command, 2);
   preview();
 }

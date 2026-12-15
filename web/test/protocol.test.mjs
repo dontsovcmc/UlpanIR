@@ -3,15 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, necBytes, hex, parseHex,
-  Session, panasonicBytes,
+  Session,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 
 // Example from docs/ble_protocol.md: A = 0x32/0x02, B = 0x32/0x03, 3 frames/s, full frame.
 const EXAMPLE = [0x01, 0x01, 0x32, 0x00, 0x02, 0x01, 0x32, 0x00, 0x03, 0x03, 0x00];
 const exampleSettings = () => ({
-  a: { assigned: true, extended: false, address: 0x32, command: 0x02, panasonic: false },
-  b: { assigned: true, extended: false, address: 0x32, command: 0x03, panasonic: false },
+  a: { assigned: true, protocol: 0, address: 0x32, command: 0x02 },
+  b: { assigned: true, protocol: 0, address: 0x32, command: 0x03 },
   repeatHz: 3,
   repeatMode: 0,
 });
@@ -28,7 +28,7 @@ test('encode: documented example bytes', () => {
 test('decode: example and 16-bit address round trip', () => {
   assert.deepEqual(decodeBlock(Uint8Array.from(EXAMPLE)), exampleSettings());
   const s = defaults();
-  s.a = { assigned: true, extended: true, address: 0xbeef, command: 0x7a, panasonic: false };
+  s.a = { assigned: true, protocol: 1, address: 0xbeef, command: 0x7a };
   s.repeatHz = 10;
   s.repeatMode = 1;
   const bytes = encodeBlock(s);
@@ -62,7 +62,7 @@ test('validate: ranges', () => {
   assert.equal(validate(s), null);
   s.a.address = 0x132; // 8-bit address too large
   assert.deepEqual(validate(s), { key: 'errAddress8', params: { button: 'A' } });
-  s.a.extended = true;
+  s.a.protocol = 1;
   assert.equal(validate(s), null);
   s.a.command = 0x100;
   assert.equal(validate(s).key, 'errCommand');
@@ -76,7 +76,7 @@ test('validate: ranges', () => {
 
 test('validate: unassigned button fields are not checked', () => {
   const s = exampleSettings();
-  s.b = { assigned: false, extended: false, address: NaN, command: NaN };
+  s.b = { assigned: false, protocol: 0, address: NaN, command: NaN };
   assert.equal(validate(s), null);
 });
 
@@ -126,9 +126,9 @@ test('test payload: button + unsaved block', () => {
 });
 
 test('NEC byte preview', () => {
-  assert.equal(hex(necBytes({ assigned: true, extended: false, address: 0x32, command: 0x02 })), '32 CD 02 FD');
-  assert.equal(hex(necBytes({ assigned: true, extended: true, address: 0x1234, command: 0x02 })), '34 12 02 FD');
-  assert.equal(necBytes({ assigned: false, extended: false, address: 0, command: 0 }), null);
+  assert.equal(hex(necBytes({ assigned: true, protocol: 0, address: 0x32, command: 0x02 })), '32 CD 02 FD');
+  assert.equal(hex(necBytes({ assigned: true, protocol: 1, address: 0x1234, command: 0x02 })), '34 12 02 FD');
+  assert.equal(necBytes({ assigned: false, protocol: 0, address: 0, command: 0 }), null);
 });
 
 test('parseHex', () => {
@@ -198,37 +198,38 @@ test('session: accelerated timers (debug parameter)', () => {
   assert.deepEqual(log.filter(([a]) => a !== 'ping'), [['warn', 9000], ['disconnect', 15000]]);
 });
 
-// ---- Panasonic (48-bit) and the device list ----
+// ---- Kaseikyo (Panasonic TV), protocol numbers (Flipper's) and the device list ----
 import { DEVICES, findPreset } from '../devices.js';
+import { IRP, frameBytes } from '../protocol.js';
 
-test('Panasonic: flag 0x04, block bytes and frame bytes', () => {
+test('protocol is a number of Flipper: bits 1..4 of the flags byte', () => {
   const s = defaults();
-  s.a = { assigned: true, extended: false, address: 0x0100, command: 0xbc, panasonic: true };
+  s.a = { assigned: true, protocol: IRP.KASEIKYO, address: 0x0100, command: 0xbc };
   const bytes = encodeBlock(s);
-  // same bytes as firmware/test/test_settings.c: flags 05, address 00 01, command BC
-  assert.deepEqual([...bytes.slice(0, 5)], [0x01, 0x05, 0x00, 0x01, 0xbc]);
+  // same bytes as firmware/test/test_settings.c: flags 0x17 = assigned + 11 << 1, address 00 01, command BC
+  assert.deepEqual([...bytes.slice(0, 5)], [0x01, 0x17, 0x00, 0x01, 0xbc]);
   assert.deepEqual(decodeBlock(bytes).a, s.a);
-  assert.deepEqual(panasonicBytes(s.a), [0x40, 0x04, 0x01, 0x00, 0xbc, 0xbd]); // Tasmota: 0x4004 0100 BCBD
+  assert.deepEqual(frameBytes(s.a), [0x40, 0x04, 0x01, 0x00, 0xbc, 0xbd]); // Tasmota: 0x4004 0100 BCBD
+  assert.equal(IRP.NECEXT, 1); // flags 0x03 of the old "16-bit address" are still NECext
 });
 
-test('Panasonic: 16-bit address and Panasonic together are rejected; Panasonic address may exceed 0xFF', () => {
+test('protocol: an unknown number is rejected on write (even unassigned) and on read; NEC address stays 8 bit', () => {
   const s = exampleSettings();
-  s.a = { assigned: true, extended: false, address: 0x0100, command: 0xbc, panasonic: true };
+  s.b = { assigned: false, protocol: 2, address: 0, command: 0 }; // NEC42: Flipper has it, the firmware does not
+  assert.equal(validate(s).key, 'errProtocol');
+  const bytes = encodeBlock(exampleSettings());
+  bytes[1] = 0x05;
+  assert.throws(() => decodeBlock(bytes), /errProtocol/);
+  s.b = { assigned: true, protocol: IRP.NEC, address: 0x100, command: 1 };
+  assert.equal(validate(s).key, 'errAddress8');
+  s.b.protocol = IRP.KASEIKYO;
   assert.equal(validate(s), null);
-  s.a.extended = true;
-  assert.equal(validate(s).key, 'errPanasonicExtended');
 });
 
 test('device list: the TV preset is found again and NEC with the same numbers is not mistaken for it', () => {
   const tv = DEVICES.tv.brands.panasonic.models.tzz00000009a.buttons.powerToggle;
-  assert.deepEqual(findPreset({ assigned: true, extended: false, panasonic: true, address: tv.address, command: tv.command }),
+  assert.deepEqual(findPreset({ assigned: true, protocol: IRP.KASEIKYO, address: tv.address, command: tv.command }),
     { type: 'tv', brand: 'panasonic', model: 'tzz00000009a', action: 'powerToggle' });
-  assert.equal(findPreset({ assigned: true, extended: false, panasonic: false, address: 0x0100, command: 0xbc }), null);
-  assert.equal(findPreset({ assigned: true, extended: false, panasonic: false, address: 0x32, command: 0x02 }).action, 'power');
-});
-
-test('Panasonic + 16-bit is rejected even for an unassigned button (the firmware rejects the block)', () => {
-  const s = exampleSettings();
-  s.b = { assigned: false, extended: true, address: 0, command: 0, panasonic: true };
-  assert.equal(validate(s).key, 'errPanasonicExtended');
+  assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x0100, command: 0xbc }), null);
+  assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02 }).action, 'power');
 });

@@ -17,13 +17,23 @@
 
 typedef enum { REPEAT_FULL_FRAME = 0, REPEAT_NEC_CODE = 1 } repeat_mode_t;
 
+/* IR protocol of a button. Numbers are those of Flipper Zero (InfraredProtocol), so names and numbers of Flipper-IRDB
+ * carry over; 14 exist there, this firmware sends three. A protocol it cannot send is rejected when the block is parsed. */
+typedef enum {
+    IRP_NEC = 0,       /* 8-bit address (+ its inverse), 8-bit command (+ its inverse) */
+    IRP_NECEXT = 1,    /* 16-bit address, 8-bit command */
+    IRP_KASEIKYO = 11, /* 48-bit frame (Panasonic TV): address = (device << 8) | subdevice, command = function */
+} ir_protocol_t;
+
 typedef struct {
     bool assigned;
-    bool extended; /* 16-bit NEC address */
+    ir_protocol_t protocol;
     uint16_t address;
     uint8_t command;
-    bool panasonic; /* Panasonic 48-bit frame: address = (device << 8) | subdevice, command = function */
 } button_code_t;
+
+bool ir_protocol_supported(unsigned protocol);
+const char *ir_protocol_name(ir_protocol_t protocol); /* Flipper-IRDB spelling: NEC, NECext, Kaseikyo */
 
 typedef struct {
     button_code_t a, b;

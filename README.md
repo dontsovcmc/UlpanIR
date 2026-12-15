@@ -56,3 +56,7 @@ https://dontsovcmc.github.io/UlpanIR/
 | `hardware/` | плата: проект EasyEDA (`easyeda/`), схема (`schematic/`), Gerber (`fab/`), версии разводки (`pcb_versions/`), корпус-донор (`enclosure.md`) |
 | `docs/history.md` | история решений и изменений планов |
 | `docs/source_package_v5_nrf/` | исходный пакет под nRF52810: схема v5, модель брелока, расчёты ИК-каскада, ссылки — исторический, схема МК в нём устарела |
+
+## Лицензия
+
+[MIT](LICENSE). Коды кнопок на странице взяты из Flipper-IRDB (CC0); код Flipper Zero (GPL-3.0) в проект не копировался.

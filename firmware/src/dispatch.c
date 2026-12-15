@@ -13,7 +13,7 @@ out_t dispatch_action(const settings_t *s, action_t a) {
         o.kind = OUT_UNASSIGNED; /* no IR; the indicator flashes as for a frame (owner, 27.11.2026) */
         return o;
     }
-    if (code->panasonic && (a.repeat || a.kind == ACT_SEND_REPEAT)) {
+    if (code->protocol == IRP_KASEIKYO && (a.repeat || a.kind == ACT_SEND_REPEAT)) {
         return o; /* Panasonic power is a toggle: one frame per press, holding must not flip the TV again and again */
     }
     if (a.kind == ACT_SEND_REPEAT) {

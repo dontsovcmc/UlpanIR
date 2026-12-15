@@ -8,8 +8,8 @@ all: $(TESTS)
 
 test_nec: test_nec.c ../src/nec.c ../src/nec.h
 	$(CC) $(CFLAGS) -o $@ test_nec.c ../src/nec.c
-test_panasonic: test_panasonic.c ../src/panasonic.c ../src/panasonic.h ../src/nec.h
-	$(CC) $(CFLAGS) -o $@ test_panasonic.c ../src/panasonic.c
+test_panasonic: test_panasonic.c ../src/panasonic.c ../src/panasonic.h ../src/nec.h ../src/nec.c ../src/ir_encode.c ../src/ir_encode.h ../src/settings.c
+	$(CC) $(CFLAGS) -o $@ test_panasonic.c ../src/panasonic.c ../src/nec.c ../src/ir_encode.c ../src/settings.c
 test_ir_timing: test_ir_timing.c ../src/ir_timing.c ../src/ir_timing.h
 	$(CC) $(CFLAGS) -o $@ test_ir_timing.c ../src/ir_timing.c
 test_remote: test_remote.c ../src/remote.c ../src/remote.h
