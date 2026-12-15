@@ -52,6 +52,9 @@
 
 ### Протокол (биты 1–4 флагов)
 
+Характеристики всех протоколов (несущая, период повтора, ширина полей) — `docs/ir_protocols.md`;
+предложенный блок v2 — `openspec/changes/add-ir-protocols/`.
+
 Число — как в Flipper Zero (`InfraredProtocol`) и по тому же имени, что пишет `protocol:` Flipper-IRDB. У Flipper их 14:
 NEC 0, NECext 1, NEC42 2, NEC42ext 3, Samsung32 4, RC6 5, RC5 6, RC5X 7, SIRC 8, SIRC15 9, SIRC20 10, Kaseikyo 11, RCA 12,
 Pioneer 13. Пульт отправляет **три**: `0` NEC, `1` NECext, `11` Kaseikyo; любое другое число — отклонено (`0x80`).
