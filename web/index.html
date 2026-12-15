@@ -4,167 +4,299 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UlpanIR remote setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #f6f7f9; --card: #ffffff; --text: #1b1f24; --muted: #5b6573; --line: #d8dde4;
-    --accent: #1f6feb; --accent-text: #ffffff; --ok: #1a7f37; --err: #c62828; --warn-bg: #fff4d6;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #111418; --card: #1a1f25; --text: #e6e9ed; --muted: #9aa4b1; --line: #2e3540;
-      --accent: #4c8dff; --accent-text: #0b0e12; --ok: #4ac26b; --err: #ff6b6b; --warn-bg: #3a3015;
-    }
+    --paper: #EDF0F3; --panel: #FBFCFD; --ink: #0F1720; --steel: #5B6878; --hair: #CDD4DC; --well: #F2F5F8;
+    --ir: #F0284A; --ok: #0E8F64; --err: #C4213B; --busy: #B7791F;
+    --display: "Unbounded", "IBM Plex Sans", system-ui, sans-serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px; }
-  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-  h1 { font-size: 1.4rem; margin: 8px 0 16px; }
-  h2 { font-size: 1.05rem; margin: 0 0 12px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); }
-  label.inline { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
-  input[type=text], input[type=number], select {
-    font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); width: 100%;
-  }
-  input[type=text] { font-family: ui-monospace, Menlo, monospace; }
-  button {
-    font: inherit; padding: 9px 16px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer;
-  }
-  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .lang { position: relative; flex: none; margin-top: 4px; }
-  #langBtn { font-size: 1.4rem; line-height: 1; padding: 6px 9px; }
-  #langSelect { position: absolute; right: 0; top: calc(100% + 4px); width: auto; min-width: 140px; z-index: 2; }
-  .mono { font-family: ui-monospace, Menlo, monospace; }
-  .muted { color: var(--muted); font-size: .9rem; }
-  #msg { min-height: 1.5em; margin: 12px 0 0; }
-  #msg.ok { color: var(--ok); } #msg.err { color: var(--err); }
-  #unsupported { background: var(--warn-bg); border-color: var(--err); }
-  #fwMsg { min-height: 1.5em; margin: 12px 0 0; }
-  #fwMsg.ok { color: var(--ok); } #fwMsg.err { color: var(--err); }
-  #fwNotes { white-space: pre-wrap; margin: 8px 0 0; }
-  #fwProgress { width: 100%; margin-top: 12px; }
+  html { background: var(--paper); }
+  body { margin: 0; color: var(--ink); font: 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .mark { font: 600 18px/1 var(--display); letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  .mark i { width: 10px; height: 10px; border-radius: 50%; background: var(--ir); box-shadow: 0 0 0 4px rgba(240,40,74,.15); }
+
+  /* hero: the remote as a line drawing, in the middle */
+  .hero { text-align: center; padding: 6px 0 32px; }
+  h1 { font: 500 clamp(26px, 3.4vw, 40px)/1.1 var(--display); letter-spacing: -.025em; margin: 0 auto 4px; text-wrap: balance; max-width: 22ch; }
+  .stage { position: relative; margin: 0 auto; max-width: 900px; }
+  .stage::before { content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(91,104,120,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(91,104,120,.09) 1px, transparent 1px);
+    background-size: 24px 24px; background-position: center;
+    -webkit-mask-image: radial-gradient(ellipse 55% 60% at 50% 50%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 55% 60% at 50% 50%, #000 50%, transparent 100%); }
+  .stage svg { position: relative; display: block; width: 100%; height: auto; }
+  .r-shell { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+  .r-bevel { fill: none; stroke: var(--hair); stroke-width: 1.2; }
+  .r-slot { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+  .r-axis { stroke: var(--steel); stroke-width: 1; stroke-dasharray: 14 4 2 4; opacity: .45; fill: none; }
+  .r-btn { cursor: pointer; }
+  .r-btn:focus-visible { outline: none; }
+  .r-btn .ring { fill: none; stroke: var(--hair); stroke-width: 1.2; transition: stroke .2s; }
+  .r-btn .key { fill: var(--well); stroke: var(--ink); stroke-width: 2; }
+  .r-btn.on .ring, .r-btn:focus-visible .ring { stroke: var(--ir); stroke-width: 2; }
+  body:not(.connected) .r-btn.on .ring { stroke: var(--hair); stroke-width: 1.2; }
+  /* before connecting: both keys pulse, they are what the teacher presses first */
+  .pulse { fill: none; stroke: var(--ir); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  body:not(.connected) .pulse { animation: press 1.6s ease-out infinite; }
+  @keyframes press { 0% { opacity: .9; transform: scale(.82); } 100% { opacity: 0; transform: scale(1.25); } }
+  .co-line { fill: none; stroke: var(--steel); stroke-width: 1; }
+  .co-dot { fill: var(--steel); }
+  .co-t { font: 500 18px var(--body); fill: var(--ink); }
+  .r-btn.on .co-line { stroke: var(--ir); } .r-btn.on .co-dot { fill: var(--ir); }
+  body:not(.connected) .co-a { display: none; }
+  .ray { fill: none; stroke: var(--ir); stroke-width: 2.5; stroke-linecap: round; opacity: .3; }
+  .emit .ray { animation: ray 1.1s ease-out both; }
+  .emit .ray:nth-child(2) { animation-delay: .12s; } .emit .ray:nth-child(3) { animation-delay: .24s; }
+  @keyframes ray { 0% { opacity: .3; transform: translateY(6px); } 25% { opacity: 1; } 100% { opacity: .3; transform: translateY(0); } }
+
+  /* what to do, in the order it is done */
+  .steps { list-style: none; padding: 0; margin: 8px auto 0; max-width: 560px; display: grid; gap: 14px; text-align: left; }
+  .steps li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start; }
+  .steps .n { font: 500 14px/1 var(--display); width: 36px; height: 36px; border: 1px solid var(--ink); border-radius: 50%; display: grid; place-items: center; }
+  .steps p { margin: 6px 0 0; font-size: 17px; }
+  .steps button { margin-top: 14px; }
+  body.connected .steps { display: none; }
+  .online { display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
+  body.connected .online { display: flex; }
+
+  .status { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border: 1px solid var(--hair); border-radius: 999px; background: var(--panel); font-size: 15px; font-weight: 500; color: var(--ink); }
+  .status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--hair); flex: none; }
+  .status.ok::before { background: var(--ok); box-shadow: 0 0 0 4px rgba(14,143,100,.16); }
+  .status.busy::before { background: var(--busy); animation: blink .8s ease-in-out infinite alternate; }
+  .status.err { color: var(--err); border-color: rgba(196,33,59,.35); background: #FFF6F7; } .status.err::before { background: var(--err); }
+  .status:empty { display: none; }
+  #offStatus { margin: 0 auto 16px; }
+  .off-status-wrap { text-align: center; }
+  body.connected .off-status-wrap { display: none; }
+  @keyframes blink { to { opacity: .25; } }
+
+  /* settings: one column, big button then small, as on the remote */
+  .settings { position: relative; max-width: 720px; margin: 0 auto; padding: 8px 0 24px; }
+  .panels { display: grid; gap: 20px; transition: opacity .25s, filter .25s; }
+  body:not(.connected) .panels { opacity: .38; filter: grayscale(1); pointer-events: none; user-select: none; }
+  .lock { position: absolute; z-index: 2; left: 50%; top: 150px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+    padding: 14px 22px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 500; white-space: nowrap; box-shadow: 0 10px 30px rgba(15,23,32,.18); }
+  .lock svg { width: 18px; height: 18px; }
+  body.connected .lock { display: none; }
+
+  .panel { border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 20px 24px 24px; min-width: 0; margin: 0; transition: border-color .2s, box-shadow .2s; }
+  .panel.on { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(240,40,74,.12); }
+  body:not(.connected) .panel.on { border-color: var(--hair); box-shadow: none; }
+  .panel legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; display: flex; align-items: center; gap: 14px; }
+  .panel legend + * { clear: both; }
+  .glyph { width: 30px; height: 38px; flex: none; }
+  .glyph .g-shell { fill: #fff; stroke: var(--ink); stroke-width: 1.5; }
+  .glyph .g-key { fill: var(--well); stroke: var(--steel); stroke-width: 1.2; }
+  .glyph .g-key.me { fill: var(--ir); stroke: var(--ir); }
+  .legend-t { font: 500 18px/1.2 var(--display); letter-spacing: -.01em; flex: 1; white-space: nowrap; }
+
+  .rows { display: grid; }
+  .row { display: grid; grid-template-columns: 40px 170px 1fr; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid #E3E8ED; }
+  .row:first-child { border-top: 0; }
+  .ico { width: 40px; height: 40px; border-radius: 11px; background: var(--well); border: 1px solid var(--hair); display: grid; place-items: center; color: var(--ink); }
+  .ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .row > span { font-size: 15px; color: var(--steel); }
+  select, input[type=text] { font: 15px var(--body); height: 44px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 11px; background: #fff; color: var(--ink); width: 100%; min-width: 0; }
+  select { appearance: none; padding-right: 36px; font-weight: 500; background-image: linear-gradient(45deg, transparent 50%, var(--steel) 50%), linear-gradient(135deg, var(--steel) 50%, transparent 50%);
+    background-position: calc(100% - 19px) 19px, calc(100% - 14px) 19px; background-size: 5px 5px; background-repeat: no-repeat; }
+  input[type=text] { font-family: var(--mono); }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
+
+  .scope { margin: 12px 0 0; border-radius: 12px; background: var(--well); border: 1px solid var(--hair); overflow: hidden; }
+  .scope svg { display: block; width: 100%; height: 56px; }
+  .scope .grid line { stroke: rgba(91,104,120,.14); stroke-width: 1; }
+  .scope .mk { fill: rgba(240,40,74,.16); }
+  .scope .tr { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .scope .flat { stroke: var(--hair); stroke-width: 1.4; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+  .note { font-size: 14px; color: var(--steel); margin: 12px 0 0; }
+
+  .manual { border-top: 1px dashed var(--hair); margin-top: 16px; padding-top: 16px; display: grid; gap: 12px; }
+  .manual .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .manual label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--steel); font-weight: 500; min-width: 0; }
+  label.inline { display: flex; flex-direction: row; align-items: center; gap: 10px; font-size: 15px; color: var(--ink); font-weight: 400; }
+  .preview { font: 13px var(--mono); color: var(--steel); margin: 0; }
+  .extra { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: 4px; padding: 0 4px; font-size: 13px; color: var(--steel); }
+  #block { font: 13px var(--mono); }
+
+  button { font: 500 15px var(--body); height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; transition: background .15s, color .15s; }
+  button:hover:not(:disabled) { background: var(--ink); color: #fff; }
+  button.primary { background: var(--ink); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #26313E; }
+  button.send { height: 38px; padding: 0 16px; font-size: 14px; display: inline-flex; align-items: center; gap: 9px; }
+  button.send::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ir); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* firmware update: below everything, it is needed rarely */
+  .fw { max-width: 720px; margin: 12px auto 36px; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 22px 24px 24px; }
+  .fw h2 { font: 500 18px/1.2 var(--display); letter-spacing: -.01em; margin: 0 0 10px; }
+  .fw p { margin: 0 0 10px; }
+  .fw-how, #fwNotes { color: var(--steel); font-size: 15px; }
+  #fwNotes { white-space: pre-wrap; }
+  #fwMsg { min-height: 1.5em; } #fwMsg.ok { color: var(--ok); } #fwMsg.err { color: var(--err); }
+  #fwProgress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--well); overflow: hidden; margin: 4px 0 12px; }
+  #fwProgress::-webkit-progress-bar { background: var(--well); }
+  #fwProgress::-webkit-progress-value { background: var(--ir); }
+  #fwProgress::-moz-progress-bar { background: var(--ir); }
+  footer { border-top: 1px solid var(--hair); padding: 22px 0 40px; color: var(--steel); font-size: 13px; text-align: center; display: grid; gap: 4px; }
+  #device { font-family: var(--mono); }
+  .lang { position: relative; }
+  #langBtn { width: 44px; padding: 0; font-size: 18px; border-color: var(--hair); background: var(--panel); }
+  #langBtn:hover { background: var(--well); color: var(--ink); }
+  #langSelect { position: absolute; right: 0; top: calc(100% + 6px); width: auto; min-width: 150px; height: auto; z-index: 3; padding: 6px; border-radius: 12px; }
   fieldset { border: 0; padding: 0; margin: 0; }
-  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 360px; }
-  dialog::backdrop { background: rgba(0,0,0,.45); }
-  .setup { display: grid; grid-template-columns: minmax(200px, 280px) 1fr; gap: 20px; align-items: start; }
-  @media (max-width: 640px) { .setup { grid-template-columns: 1fr; } }
-  .remote svg { width: 100%; height: auto; display: block; }
-  .remote .body { fill: var(--bg); stroke: var(--text); stroke-width: 3; }
-  .remote .loop { fill: none; stroke: var(--muted); stroke-width: 3; }
-  .remote .btn { fill: var(--card); stroke: var(--accent); stroke-width: 3; }
-  .remote .btnlabel { fill: var(--text); font: 700 26px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
-  .remote .cap { fill: var(--muted); font: 13px system-ui, sans-serif; text-anchor: middle; }
-  .remote .led { fill: var(--err); }
-  .panels { display: grid; gap: 16px; }
-  .panel { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-  .panel legend { padding: 0 6px; }
-  .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 10px; }
-  .manual { border-top: 1px dashed var(--line); margin-top: 14px; padding-top: 14px; }
+  dialog { border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); color: var(--ink); max-width: 380px; padding: 24px; }
+  dialog::backdrop { background: rgba(15,23,32,.35); backdrop-filter: blur(2px); }
+  .dlg-row { display: flex; gap: 12px; }
+  .alert { max-width: 720px; margin: 0 auto 16px; border: 1px solid #E9C88A; background: #FFF1D6; border-radius: 14px; padding: 14px 18px; font-size: 15px; }
   [hidden] { display: none !important; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    .stage svg { max-width: 230px; margin: 0 auto; }
+    .row { grid-template-columns: 40px 1fr; gap: 6px 12px; }
+    .row select { grid-column: 1 / -1; }
+    .manual .three { grid-template-columns: 1fr; }
+    .panel { padding: 18px; }
+    .legend-t { font-size: 16px; }
+    .panel legend { flex-wrap: wrap; }
+    button.send { margin-left: 44px; }
+    .lock { white-space: normal; width: 86%; border-radius: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.connected) .pulse { opacity: .6; } }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1 data-i18n="title">UlpanIR remote setup</h1>
+<div class="wrap">
+  <header class="bar">
+    <div class="mark"><i></i>UlpanIR</div>
     <div class="lang">
       <button type="button" id="langBtn" aria-haspopup="listbox" aria-expanded="false">🌐</button>
       <select id="langSelect" size="2" hidden></select>
     </div>
   </header>
 
-  <div class="card" id="unsupported" hidden></div>
+  <section class="hero">
+    <h1 data-i18n="title">UlpanIR remote setup</h1>
+    <div class="stage">
+      <svg id="remote" viewBox="0 0 900 470" role="img" aria-label="UlpanIR">
+        <line class="r-axis" x1="450" y1="14" x2="450" y2="462"/>
+        <!-- keyring tab, behind the body -->
+        <path class="r-shell" d="M420 380 L423 428 Q425 446 443 446 L457 446 Q475 446 477 428 L480 380 Z"/>
+        <rect class="r-slot" x="433" y="424" width="34" height="11" rx="5.5"/>
+        <!-- body: as on the photo, wide at the top, narrower at the bottom -->
+        <path class="r-shell" d="M450 74 C560 74 588 140 588 220 C588 312 536 396 450 396 C364 396 312 312 312 220 C312 140 340 74 450 74 Z"/>
+        <path class="r-bevel" d="M450 85 C551 85 577 146 577 220 C577 305 529 385 450 385 C371 385 323 305 323 220 C323 146 349 85 450 85 Z"/>
+        <!-- infrared light from the top end -->
+        <g id="rays">
+          <path class="ray" d="M432 60 q18 -12 36 0"/>
+          <path class="ray" d="M422 46 q28 -20 56 0"/>
+          <path class="ray" d="M412 32 q38 -28 76 0"/>
+        </g>
 
-  <div class="card">
-    <h2 data-i18n="remote">Remote</h2>
-    <p class="muted" data-i18n="howToConnect"></p>
-    <div class="row">
-      <button class="primary" id="connect" data-i18n="connect" disabled>Connect</button>
-      <button id="disconnect" data-i18n="disconnect" disabled>Disconnect</button>
-      <button id="read" data-i18n="read" disabled>Read</button>
+        <g class="r-btn" data-key="a" tabindex="0" role="button" data-i18n-label="buttonA">
+          <line class="r-axis" x1="300" y1="200" x2="600" y2="200"/>
+          <circle class="ring" cx="450" cy="200" r="76"/>
+          <circle class="key" cx="450" cy="200" r="61"/>
+          <circle class="pulse" cx="450" cy="200" r="61"/>
+          <g class="co-a">
+            <path class="co-line" d="M511 200 L640 200"/><circle class="co-dot" cx="511" cy="200" r="3"/>
+            <text class="co-t" x="652" y="200" dominant-baseline="central" data-co-title="a"></text>
+          </g>
+        </g>
+        <g class="r-btn" data-key="b" tabindex="0" role="button" data-i18n-label="buttonB">
+          <line class="r-axis" x1="300" y1="318" x2="600" y2="318"/>
+          <circle class="ring" cx="450" cy="318" r="51"/>
+          <circle class="key" cx="450" cy="318" r="39"/>
+          <circle class="pulse" cx="450" cy="318" r="39"/>
+          <g class="co-a">
+            <path class="co-line" d="M489 318 L640 318"/><circle class="co-dot" cx="489" cy="318" r="3"/>
+            <text class="co-t" x="652" y="318" dominant-baseline="central" data-co-title="b"></text>
+          </g>
+        </g>
+      </svg>
     </div>
-    <p class="muted" id="device"></p>
-  </div>
 
-  <form class="card" id="form">
-    <h2 data-i18n="buttonCodes">Button codes</h2>
-    <div class="setup">
-      <div class="remote">
-        <svg viewBox="0 0 280 190" role="img" aria-label="remote">
-          <rect class="body" x="20" y="35" width="240" height="120" rx="60" ry="60"/>
-          <circle class="loop" cx="20" cy="95" r="14"/>
-          <rect class="led" x="251" y="86" width="9" height="18" rx="2"/>
-          <text class="cap" x="238" y="76" data-i18n="remoteLedLabel">IR</text>
-          <circle class="btn" cx="190" cy="95" r="30"/><text class="btnlabel" x="190" y="95">A</text>
-          <circle class="btn" cx="95" cy="95" r="30"/><text class="btnlabel" x="95" y="95">B</text>
-        </svg>
-      </div>
-      <div class="panels">
-        <fieldset class="panel" data-btn="a">
-          <legend><b data-i18n="buttonA">Button A</b></legend>
-          <div class="pick">
-            <label><span data-i18n="deviceType"></span><select data-pick="type"></select></label>
-            <label><span data-i18n="brand"></span><select data-pick="brand"></select></label>
-            <label><span data-i18n="model"></span><select data-pick="model"></select></label>
-            <label><span data-i18n="action"></span><select data-pick="action"></select></label>
-          </div>
-          <p class="muted" data-note></p>
-          <button type="button" data-test="0" data-i18n="sendA" disabled>Send code A</button>
-          <div class="manual" data-manual hidden>
-            <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
-            <label><span data-i18n="protocol"></span> <select name="protocol"></select></label>
-            <label><span data-i18n="address"></span> <input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
-            <label><span data-i18n="command"></span> <input type="text" name="command" placeholder="0x02" autocomplete="off"></label>
-            <p class="muted mono" data-preview>—</p>
-          </div>
-        </fieldset>
-        <fieldset class="panel" data-btn="b">
-          <legend><b data-i18n="buttonB">Button B</b></legend>
-          <div class="pick">
-            <label><span data-i18n="deviceType"></span><select data-pick="type"></select></label>
-            <label><span data-i18n="brand"></span><select data-pick="brand"></select></label>
-            <label><span data-i18n="model"></span><select data-pick="model"></select></label>
-            <label><span data-i18n="action"></span><select data-pick="action"></select></label>
-          </div>
-          <p class="muted" data-note></p>
-          <button type="button" data-test="1" data-i18n="sendB" disabled>Send code B</button>
-          <div class="manual" data-manual hidden>
-            <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
-            <label><span data-i18n="protocol"></span> <select name="protocol"></select></label>
-            <label><span data-i18n="address"></span> <input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
-            <label><span data-i18n="command"></span> <input type="text" name="command" placeholder="0x03" autocomplete="off"></label>
-            <p class="muted mono" data-preview>—</p>
-          </div>
-        </fieldset>
-      </div>
+    <div class="off-status-wrap"><span class="status" id="offStatus" role="status"></span></div>
+    <ol class="steps">
+      <li><span class="n">1</span><p data-i18n="step1"></p></li>
+      <li><span class="n">2</span><div><p data-i18n="step2"></p><button class="primary" id="connect" data-i18n="connect" disabled>Connect</button></div></li>
+    </ol>
+    <div class="online">
+      <span class="status" id="status" role="status"></span>
+      <button id="disconnect" data-i18n="disconnect">Disconnect</button>
     </div>
-    <label class="inline" style="margin-top:14px"><input type="checkbox" id="manual"> <span data-i18n="manualEntry"></span></label>
-    <p class="muted"><span data-i18n="block"></span> <span class="mono" id="block">—</span></p>
-    <div class="row"><button class="primary" type="submit" id="write" data-i18n="write" disabled>Save</button></div>
-    <p id="msg" role="status"></p>
+  </section>
+
+  <div class="alert" id="unsupported" hidden></div>
+
+  <form id="form" class="settings">
+    <div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="locked"></span></div>
+    <fieldset class="panels" id="panels" disabled>
+      <template id="panelTpl">
+        <div class="rows">
+          <div class="row"><span class="ico" data-ico="type"></span><span data-i18n="deviceType"></span><select data-pick="type"></select></div>
+          <div class="row"><span class="ico" data-ico="brand"></span><span data-i18n="brand"></span><select data-pick="brand"></select></div>
+          <div class="row"><span class="ico" data-ico="model"></span><span data-i18n="model"></span><select data-pick="model"></select></div>
+          <div class="row"><span class="ico" data-ico="action"></span><span data-i18n="action"></span><select data-pick="action"></select></div>
+        </div>
+        <div class="scope" data-scope></div>
+        <p class="note" data-note></p>
+        <div class="manual" data-manual hidden>
+          <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
+          <div class="three">
+            <label><span data-i18n="protocol"></span><select name="protocol"></select></label>
+            <label><span data-i18n="address"></span><input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
+            <label><span data-i18n="command"></span><input type="text" name="command" placeholder="0x02" autocomplete="off"></label>
+          </div>
+          <p class="preview" data-preview>—</p>
+        </div>
+      </template>
+      <fieldset class="panel" data-btn="a">
+        <legend>
+          <svg class="glyph" viewBox="0 0 30 38" aria-hidden="true"><path class="g-shell" d="M15 2C26 2 28 9 28 15C28 25 23 33 15 33C7 33 2 25 2 15C2 9 4 2 15 2Z"/><circle class="g-key me" cx="15" cy="13" r="6"/><circle class="g-key" cx="15" cy="25" r="3.8"/></svg>
+          <span class="legend-t" data-i18n="buttonA">Big button</span>
+          <button type="button" class="send" data-test="0" data-i18n="sendA">Test</button>
+        </legend>
+      </fieldset>
+      <fieldset class="panel" data-btn="b">
+        <legend>
+          <svg class="glyph" viewBox="0 0 30 38" aria-hidden="true"><path class="g-shell" d="M15 2C26 2 28 9 28 15C28 25 23 33 15 33C7 33 2 25 2 15C2 9 4 2 15 2Z"/><circle class="g-key" cx="15" cy="13" r="6"/><circle class="g-key me" cx="15" cy="25" r="3.8"/></svg>
+          <span class="legend-t" data-i18n="buttonB">Small button</span>
+          <button type="button" class="send" data-test="1" data-i18n="sendB">Test</button>
+        </legend>
+      </fieldset>
+      <div class="extra">
+        <label class="inline"><input type="checkbox" id="manual"> <span data-i18n="manualEntry"></span></label>
+        <span data-block hidden><span data-i18n="block"></span> <span id="block">—</span></span>
+      </div>
+    </fieldset>
   </form>
 
-  <div class="card" id="fwCard">
+  <section class="fw" id="fwCard">
     <h2 data-i18n="fwTitle">Firmware update</h2>
-    <p class="muted" data-i18n="fwHow"></p>
+    <p class="fw-how" data-i18n="fwHow"></p>
     <p id="fwLatest"></p>
-    <p class="muted" id="fwNotes" hidden></p>
-    <div class="row" style="margin-top:12px"><button class="primary" id="fwUpdate" data-i18n="fwUpdate" disabled>Update firmware</button></div>
+    <p id="fwNotes" hidden></p>
     <progress id="fwProgress" max="100" value="0" hidden></progress>
     <p id="fwMsg" role="status"></p>
-  </div>
+    <button class="primary" id="fwUpdate" data-i18n="fwUpdate" disabled>Update firmware</button>
+  </section>
 
-  <p class="muted" data-i18n="footer"></p>
-</main>
+  <footer><span id="device"></span><span data-i18n="footer"></span></footer>
+</div>
 
 <dialog id="longSession">
   <p><b id="longTitle"></b></p>
-  <p class="muted" data-i18n="longText"></p>
-  <div class="row">
+  <p data-i18n="longText"></p>
+  <div class="dlg-row">
     <button class="primary" id="continue" data-i18n="continue">Continue</button>
     <button id="stop" data-i18n="disconnect">Disconnect</button>
   </div>
@@ -179,25 +311,41 @@ import {
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset } from './devices.js';
 
+const params = new URLSearchParams(location.search);
+
 const $ = (s) => document.querySelector(s);
 const form = $('#form');
 
-// ---- language: English by default, the globe opens the list; the choice is remembered in this browser ----
+for (const f of form.querySelectorAll('.panel')) f.append($('#panelTpl').content.cloneNode(true));
+form.querySelector('[data-btn=b] [name=command]').placeholder = '0x03';
+
+const I = {
+  projector: '<rect x="2.5" y="7" width="19" height="10" rx="2.5"/><circle cx="15.5" cy="12" r="2.8"/><path d="M6 10.5h4M6 13.5h3M5.5 17v2M18.5 17v2"/>',
+  tv: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8.5 21h7M12 17.5V21"/>',
+  brand: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.6 8.6a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.6"/>',
+  model: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9h5M7 12.5h10M7 16h7"/>',
+  power: '<path d="M12 3.5v8"/><path d="M6.6 6.8a7.5 7.5 0 1 0 10.8 0"/>',
+  blank: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8.5 21h7M4 6l16 10"/>',
+  custom: '<path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14"/>',
+};
+I.powerToggle = I.power;
+const svgIcon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] ?? I.custom}</svg>`;
+
 let lang = DEFAULT_LANG;
 try { const saved = localStorage.getItem('ulpanir.lang'); if (saved in LANGS) lang = saved; } catch (e) { /* storage blocked */ }
-const tr = (key, params) => t(lang, key, params);
+if (params.get('lang') in LANGS) lang = params.get('lang');
+const tr = (key, p) => t(lang, key, p);
 
-// Dynamic texts are kept as keys, so switching the language re-renders them.
-let msgState = { key: '', params: {}, kind: '' };
-let deviceState = { key: 'notConnected', params: {} };
+// One status: empty while nothing happened; busy / ok / err after.
+let statusState = { key: '', params: {}, kind: '' };
+let deviceState = null;
 let countdown = 0;
-function msg(key, kind = '', params = {}) { msgState = { key, params, kind }; renderDynamic(); }
-function deviceLine(key, params = {}) { deviceState = { key, params }; renderDynamic(); }
+function status(key, kind = '', p = {}) { statusState = { key, params: p, kind }; renderDynamic(); }
 
 function renderDynamic() {
-  $('#msg').textContent = msgState.key ? tr(msgState.key, msgState.params) : '';
-  $('#msg').className = msgState.kind;
-  $('#device').textContent = tr(deviceState.key, deviceState.params);
+  const text = statusState.key ? tr(statusState.key, statusState.params) : '';
+  for (const el of [$('#status'), $('#offStatus')]) { el.textContent = text; el.className = 'status ' + statusState.kind; }
+  $('#device').textContent = deviceState ? tr('deviceLine', deviceState) : '';
   $('#longTitle').textContent = tr('longTitle', { seconds: countdown });
   if (problem) $('#unsupported').textContent = tr(problem);
   renderFw();
@@ -208,9 +356,10 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.title = tr('title');
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = tr(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-label]').forEach((el) => el.setAttribute('aria-label', tr(el.dataset.i18nLabel)));
   $('#langBtn').title = tr('language');
   $('#langBtn').setAttribute('aria-label', tr('language'));
-  if (typeof renderPickers === 'function') for (const k of ['a', 'b']) renderPickers(k);
+  for (const k of ['a', 'b']) renderPickers(k);
   renderDynamic();
 }
 
@@ -232,20 +381,15 @@ langSelect.addEventListener('change', () => {
 langSelect.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter') closeLang(); });
 document.addEventListener('click', (e) => { if (!e.target.closest('.lang')) closeLang(); });
 
-// ?fast — debug: ping 3 s, warning after 9 s, answer within 6 s (task 4.4 checks the three outcomes quickly).
-const timers = new URLSearchParams(location.search).has('fast')
-  ? { pingMs: 3000, warnAfterMs: 9000, answerMs: 6000 } : TIMERS;
-
-// 4.1 browser support
+const timers = params.has('fast') ? { pingMs: 3000, warnAfterMs: 9000, answerMs: 6000 } : TIMERS;
 const problem = !('bluetooth' in navigator) ? 'noBluetooth' : !window.isSecureContext ? 'noHttps' : null;
 $('#unsupported').hidden = !problem;
 $('#connect').disabled = !!problem;
 
-// ---- form <-> settings ----
 function readForm() {
   const s = defaults();
   for (const k of ['a', 'b']) {
-    const f = form.querySelector(`[data-btn=${k}]`);
+    const f = panelOf(k);
     s[k] = {
       assigned: f.querySelector('[name=assigned]').checked,
       protocol: Number(f.querySelector('[name=protocol]').value),
@@ -256,16 +400,15 @@ function readForm() {
   return s;
 }
 
-const fmt = (v, digits) => '0x' + v.toString(16).toUpperCase().padStart(digits, '0');
-// whole bytes of the protocol's field, as Flipper-IRDB writes them: NEC 0x32, Kaseikyo 0x00200280 / 0x03D0
+const fmt = (v, d) => '0x' + v.toString(16).toUpperCase().padStart(d, '0');
 const digits = (bits) => 2 * Math.ceil(bits / 8);
 const fmtAddress = (c) => fmt(c.address, digits(protocolInfo(c.protocol)?.addressBits ?? 8));
 const fmtCommand = (c) => fmt(c.command, digits(protocolInfo(c.protocol)?.commandBits ?? 8));
-for (const sel of form.querySelectorAll('select[name=protocol]'))
-  for (const p of PROTOCOLS) sel.add(new Option(p.name, String(p.id)));
+for (const s of form.querySelectorAll('select[name=protocol]'))
+  for (const p of PROTOCOLS) s.add(new Option(p.name, String(p.id)));
 function fillForm(s) {
   for (const k of ['a', 'b']) {
-    const f = form.querySelector(`[data-btn=${k}]`), c = s[k];
+    const f = panelOf(k), c = s[k];
     f.querySelector('[name=assigned]').checked = c.assigned;
     f.querySelector('[name=protocol]').value = String(c.protocol);
     f.querySelector('[name=address]').value = c.assigned ? fmtAddress(c) : '';
@@ -274,35 +417,99 @@ function fillForm(s) {
   syncPickers(s);
   preview();
 }
+// the remote's buttons are named as a teacher sees them: "Big button: …", not "Button A: …"
+const errParams = (err) => (err.params?.button ? { ...err.params, button: tr('button' + err.params.button) } : err.params);
+const errText = (err) => tr(err.key, errParams(err));
 
-const errText = (err) => tr(err.key, err.params);
-
-// 4.3 preview of the block and of what the protocol does (docs/ir_protocols.md)
-function preview() {
-  const s = readForm();
-  for (const k of ['a', 'b']) {
-    const c = s[k], p = form.querySelector(`[data-btn=${k}] [data-preview]`);
+// ---- the signal strip: the IR frame of a button (marks/spaces, µs) ----
+const bitsOf = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** i) % 2);
+function frame(c) {
+  const a = c.address, m = c.command;
+  let lead, unit, bits;
+  if (c.protocol === IRP.KASEIKYO) { lead = [3456, 1728]; unit = 432; bits = [...bitsOf(a, 32), ...bitsOf(m, 16)]; }
+  else {
     const info = protocolInfo(c.protocol);
-    p.textContent = !c.assigned ? tr('notAssignedPreview') : !info ? '—' : tr('protocolInfo', {
+    lead = [9000, 4500]; unit = 562;
+    bits = c.protocol === IRP.NEC ? [...bitsOf(a, 8), ...bitsOf(~a & 255, 8), ...bitsOf(m, 8), ...bitsOf(~m & 255, 8)]
+      : [...bitsOf(a, info.addressBits), ...bitsOf(m, info.commandBits)];
+  }
+  const out = [...lead];
+  for (const b of bits) out.push(unit, b ? 3 * unit : unit);
+  out.push(unit);
+  return out;
+}
+function scope(el, c, ok) {
+  const W = 1000, H = 56, hi = 12, lo = 44;
+  let grid = '';
+  for (let x = 50; x < W; x += 50) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;
+  let body;
+  if (!ok) body = `<line class="flat" x1="0" y1="${lo}" x2="${W}" y2="${lo}"/>`;
+  else {
+    const tm = frame(c), total = tm.reduce((s, v) => s + v, 0), pad = 16, k = (W - 2 * pad) / total;
+    let x = pad, d = `M0 ${lo} L${pad} ${lo}`, marks = '';
+    tm.forEach((dur, i) => {
+      const w = dur * k;
+      if (i % 2 === 0) { marks += `<rect class="mk" x="${x}" y="${hi}" width="${w}" height="${lo - hi}"/>`; d += ` L${x} ${hi} L${x + w} ${hi} L${x + w} ${lo}`; }
+      else d += ` L${x + w} ${lo}`;
+      x += w;
+    });
+    body = marks + `<path class="tr" d="${d} L${W} ${lo}"/>`;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><g class="grid">${grid}</g>${body}</svg>`;
+}
+
+function preview() {
+  const s = readForm(), err = validate(s);
+  for (const k of ['a', 'b']) {
+    const c = s[k], f = panelOf(k), info = protocolInfo(c.protocol);
+    f.querySelector('[data-preview]').textContent = !c.assigned ? tr('notAssignedPreview') : !info ? '—' : tr('protocolInfo', {
       protocol: info.name, khz: (info.carrierHz / 1000).toLocaleString(lang), hold: tr('hold_' + info.hold),
       period: info.periodMs, min: info.minFrames,
     });
+    const ok = connected && c.assigned && info && Number.isInteger(c.address) && Number.isInteger(c.command) && !(err && err.params?.button === k.toUpperCase());
+    scope(f.querySelector('[data-scope]'), c, ok);
+    // the drawing says what the button does, and nothing before the remote is connected
+    const act = sel(k, 'action');
+    $(`[data-co-title=${k}]`).textContent = !connected ? '' : !c.assigned ? tr('notAssignedPreview') : act.options[act.selectedIndex]?.text ?? '';
   }
-  const err = validate(s);
   $('#block').textContent = err ? errText(err) : hex(encodeBlock(s));
 }
-form.addEventListener('input', preview);
+form.addEventListener('input', (e) => { preview(); if (!e.target.dataset.pick) scheduleSave(700); });
 
+function focusKey(k, scroll) {
+  document.querySelectorAll('.r-btn').forEach((g) => g.classList.toggle('on', g.dataset.key === k));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.btn === k));
+  if (scroll && connected) panelOf(k).scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+document.querySelectorAll('.r-btn').forEach((g) => {
+  g.addEventListener('click', () => focusKey(g.dataset.key, true));
+  g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusKey(g.dataset.key, true); } });
+});
+form.querySelectorAll('.panel').forEach((p) => p.addEventListener('focusin', () => focusKey(p.dataset.btn, false)));
+function emit() { const r = $('#remote'); r.classList.remove('emit'); void r.getBoundingClientRect(); r.classList.add('emit'); }
 
-// ---- pickers: type → brand → model → action fill the same address/command fields as manual entry ----
+const narrow = matchMedia('(max-width: 640px)');
+function fitDrawing() {
+  $('#remote').setAttribute('viewBox', narrow.matches ? '290 10 320 450' : '0 0 900 470');
+  document.querySelectorAll('.co-line, .co-dot, .co-t').forEach((el) => { el.style.display = narrow.matches ? 'none' : ''; });
+}
+narrow.addEventListener('change', fitDrawing); fitDrawing();
+
 const DEFAULT_ACTION = { a: 'power', b: 'blank' };
 const CUSTOM = '';
-const panelOf = (k) => form.querySelector(`[data-btn=${k}]`);
-const sel = (k, name) => panelOf(k).querySelector(`[data-pick=${name}]`);
+function panelOf(k) { return form.querySelector(`.panel[data-btn=${k}]`); }
+function sel(k, name) { return panelOf(k).querySelector(`[data-pick=${name}]`); }
 
 function setOptions(select, items, keep) {
   select.replaceChildren(...items.map(([value, label]) => new Option(label, value)));
   if (keep !== undefined && items.some(([v]) => v === keep)) select.value = keep;
+}
+function renderIcons(k) {
+  const f = panelOf(k);
+  f.querySelector('[data-ico=type]').innerHTML = svgIcon(sel(k, 'type').value);
+  f.querySelector('[data-ico=brand]').innerHTML = svgIcon('brand');
+  f.querySelector('[data-ico=model]').innerHTML = svgIcon('model');
+  f.querySelector('[data-ico=action]').innerHTML = svgIcon(sel(k, 'action').value || 'custom');
 }
 function renderPickers(k) {
   const type = sel(k, 'type').value || Object.keys(DEVICES)[0];
@@ -318,138 +525,140 @@ function renderPickers(k) {
   const note = panelOf(k).querySelector('[data-note]');
   note.textContent = model.note ? tr(model.note) : '';
   note.hidden = !model.note;
+  renderIcons(k);
 }
 function applyPreset(k) {
   const action = sel(k, 'action').value;
-  if (action === CUSTOM) { panelOf(k).querySelector('[name=assigned]').checked = true; $('#manual').checked = true; showManual(); return; }
+  renderIcons(k);
+  if (action === CUSTOM) { panelOf(k).querySelector('[name=assigned]').checked = true; $('#manual').checked = true; showManual(); preview(); return; }
   const model = DEVICES[sel(k, 'type').value].brands[sel(k, 'brand').value].models[sel(k, 'model').value];
   const c = model.buttons[action], f = panelOf(k);
-  f.querySelector('[name=assigned]').checked = true;
-  f.querySelector('[name=protocol]').value = String(c.protocol ?? IRP.NEC);
   const code = { ...c, protocol: c.protocol ?? IRP.NEC };
+  f.querySelector('[name=assigned]').checked = true;
+  f.querySelector('[name=protocol]').value = String(code.protocol);
   f.querySelector('[name=address]').value = fmtAddress(code);
   f.querySelector('[name=command]').value = fmtCommand(code);
   preview();
+  scheduleSave(0);
 }
-function syncPickers(s) { // after reading the remote: show the matching preset, or fall back to manual entry
+function syncPickers(s) {
   for (const k of ['a', 'b']) {
     const p = findPreset(s[k]);
     if (p) { sel(k, 'type').value = p.type; renderPickers(k); sel(k, 'brand').value = p.brand; renderPickers(k);
-             sel(k, 'model').value = p.model; renderPickers(k); sel(k, 'action').value = p.action; }
-    else { renderPickers(k); sel(k, 'action').value = CUSTOM; if (s[k].assigned) $('#manual').checked = true; }
+             sel(k, 'model').value = p.model; renderPickers(k); sel(k, 'action').value = p.action; renderIcons(k); }
+    else { renderPickers(k); sel(k, 'action').value = CUSTOM; renderIcons(k); if (s[k].assigned) $('#manual').checked = true; }
   }
   showManual();
 }
 function showManual() {
   const on = $('#manual').checked;
   form.querySelectorAll('[data-manual]').forEach((el) => { el.hidden = !on; });
+  form.querySelector('[data-block]').hidden = !on;
 }
 $('#manual').addEventListener('change', showManual);
 for (const k of ['a', 'b']) {
-  panelOf(k).querySelector('.pick').addEventListener('change', (e) => {
+  panelOf(k).querySelector('.rows').addEventListener('change', (e) => {
     const name = e.target.dataset.pick;
     if (name === 'type') { sel(k, 'brand').innerHTML = ''; sel(k, 'model').innerHTML = ''; sel(k, 'action').innerHTML = ''; }
     if (name === 'brand') { sel(k, 'model').innerHTML = ''; sel(k, 'action').innerHTML = ''; }
     if (name === 'model') sel(k, 'action').innerHTML = '';
     renderPickers(k);
-    if (name !== 'action') sel(k, 'action').selectedIndex = 0; // a new device: its first ready-made button
+    if (name !== 'action') sel(k, 'action').selectedIndex = 0;
     applyPreset(k);
   });
 }
 
 // ---- Bluetooth ----
-let device = null, ch = {}, queue = Promise.resolve();
+let device = null, ch = {}, queue = Promise.resolve(), connected = false;
+// firmware update (fw/latest.json and the slot images, published on Pages from the latest GitHub Release)
+let latest = null, latestError = 'fwNoRelease', remote = null, plan = null, updating = false, updated = false;
 const session = new Session(timers);
 let sessionTimer = null, countdownTimer = null;
-
-// Chrome runs one GATT operation at a time: chain them.
 const gatt = (fn) => (queue = queue.then(fn, fn));
 
-let connected = false;
+// Saved by itself: right after a choice in the lists, 0.7 s after typing in manual entry.
+let lastWritten = null, saveTimer = null;
+function scheduleSave(ms) { if (!connected || updating) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, ms); }
+async function save() {
+  if (!connected || updating) return;
+  const s = readForm(), err = validate(s);
+  if (err) { status(err.key, 'err', errParams(err)); return; } // the page never sends an invalid value
+  const block = encodeBlock(s), h = hex(block);
+  if (h === lastWritten) return;
+  status('saving', 'busy');
+  try {
+    await gatt(() => ch.config.writeValueWithResponse(block));
+    lastWritten = h;
+    status('savedAll', 'ok');
+  } catch (e) { console.warn('write', e); status('writeFailed', 'err'); }
+}
+
 function setConnected(on) {
   connected = on;
+  document.body.classList.toggle('connected', on);
+  if (!on) { clearTimeout(saveTimer); deviceState = null; remote = null; plan = null; }
   refreshButtons();
+  renderDynamic();
 }
 // While the firmware goes to the remote, nothing else is sent (Disconnect stays: it stops the update).
 function refreshButtons() {
-  $('#connect').disabled = connected || !!problem;
-  $('#disconnect').disabled = !connected;
-  for (const id of ['#read', '#write']) $(id).disabled = !connected || updating;
-  form.querySelectorAll('[data-test]').forEach((b) => (b.disabled = !connected || updating));
+  $('#connect').disabled = !!problem;
+  $('#panels').disabled = !connected || updating;
   $('#fwUpdate').disabled = !connected || updating || !ch.ota || plan?.state !== 'available';
 }
 
-// The remote says only "rejected"; the reason is in its UART log. The form is validated before sending.
-const deviceError = (e) => msg('deviceRejected', 'err', { error: e?.message ?? e });
-
 async function readAll() {
   const [cfg, st] = await gatt(async () => [await ch.config.readValue(), await ch.status.readValue()]);
-  status = decodeStatus(st);
-  plan = updatePlan(status, latest);
+  remote = decodeStatus(st);
+  plan = updatePlan(remote, latest);
   fillForm(decodeBlock(cfg));
-  refreshButtons();
-  deviceLine('deviceLine', { name: device.name ?? tr('remoteName'), firmware: status.firmware, volts: status.batteryV.toFixed(2) });
+  lastWritten = hex(encodeBlock(readForm()));
+  deviceState = { name: device.name ?? tr('remoteName'), firmware: remote.firmware, volts: remote.batteryV.toFixed(2) };
 }
-// decodeBlock/decodeStatus throw Error(i18n key)
-const readError = (e) => (e?.message?.startsWith('err') ? msg(e.message, 'err') : deviceError(e));
 
 $('#connect').addEventListener('click', async () => {
   try {
-    msg('');
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [UUID.service] }] });
     device.addEventListener('gattserverdisconnected', onDisconnected);
-    deviceLine('connecting');
+    status('connecting', 'busy');
     const server = await device.gatt.connect();
     const svc = await server.getPrimaryService(UUID.service);
     for (const k of ['config', 'status', 'ping', 'test']) ch[k] = await svc.getCharacteristic(UUID[k]);
     ch.ota = await svc.getCharacteristic(UUID.ota).catch(() => null); // firmware before 0.5.0 has none
     fwMsg('');
-    setConnected(true);
     session.start(Date.now());
     sessionTimer = setInterval(onTick, 1000);
     await readAll();
-    msg('connectedRead', 'ok');
+    setConnected(true);
+    status('connectedRead', 'ok');
   } catch (e) {
-    if (e?.name === 'NotFoundError') { msg(''); deviceLine('notConnected'); return; } // chooser closed
-    if (e?.message?.startsWith('err')) msg(e.message, 'err');
-    else msg('connectFailed', 'err', { error: e?.message ?? e });
+    if (e?.name === 'NotFoundError') { status(''); return; } // the list was closed
+    if (e?.message?.startsWith('err')) status(e.message, 'err');
+    else status('connectFailed', 'err', { error: e?.message ?? e });
     disconnect();
   }
 });
 
-$('#read').addEventListener('click', async () => {
-  try { await readAll(); msg('settingsRead', 'ok'); } catch (e) { readError(e); }
-});
+form.addEventListener('submit', (ev) => ev.preventDefault());
 
-form.addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const s = readForm(), err = validate(s);
-  if (err) { msg(err.key, 'err', err.params); return; } // spec: the page does not send an invalid value
-  try {
-    await gatt(() => ch.config.writeValueWithResponse(encodeBlock(s)));
-    msg('saved', 'ok');
-  } catch (e) { deviceError(e); }
-});
-
-// 4.5 test frame with the code from the form, saved or not
 form.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', async () => {
   const button = Number(b.dataset.test), s = readForm(), err = validate(s);
-  if (err) { msg(err.key, 'err', err.params); return; }
-  if (!s[button ? 'b' : 'a'].assigned) { msg('notAssigned', 'err'); return; }
+  if (err) { status(err.key, 'err', errParams(err)); return; }
+  if (!s[button ? 'b' : 'a'].assigned) { status('notAssigned', 'err'); return; }
   try {
     await gatt(() => ch.test.writeValueWithResponse(testPayload(button, s)));
-    msg('codeSent', 'ok', { button: button ? 'B' : 'A' });
-  } catch (e) { deviceError(e); }
+    focusKey(button ? 'b' : 'a', false);
+    emit();
+    status('codeSent', 'ok');
+  } catch (e) { status('deviceRejected', 'err', { error: e?.message ?? e }); }
 }));
 
-// 4.4 ping and the long-session dialog
 function onTick() {
   const action = session.tick(Date.now());
   if (action === 'ping') gatt(() => ch.ping.writeValueWithoutResponse(Uint8Array.of(0))).catch(() => {});
   if (action === 'warn') showWarning();
-  if (action === 'disconnect') { hideWarning(); disconnect(); msg('disconnectedNoAnswer', 'err'); }
+  if (action === 'disconnect') { hideWarning(); disconnect(); status('disconnectedNoAnswer', 'err'); }
 }
-
 function showWarning() {
   countdown = Math.round(timers.answerMs / 1000);
   renderDynamic();
@@ -457,55 +666,51 @@ function showWarning() {
   countdownTimer = setInterval(() => { countdown = Math.max(0, countdown - 1); renderDynamic(); }, 1000);
   $('#longSession').showModal();
 }
-function hideWarning() {
-  clearInterval(countdownTimer);
-  if ($('#longSession').open) $('#longSession').close();
-}
+function hideWarning() { clearInterval(countdownTimer); if ($('#longSession').open) $('#longSession').close(); }
 $('#continue').addEventListener('click', () => { session.continue(Date.now()); hideWarning(); });
-$('#stop').addEventListener('click', () => { hideWarning(); disconnect(); msg('disconnected'); });
-$('#longSession').addEventListener('cancel', (e) => e.preventDefault()); // Esc must not count as an answer
-$('#disconnect').addEventListener('click', () => { disconnect(); msg('disconnected'); });
+$('#stop').addEventListener('click', () => { hideWarning(); disconnect(); status(''); });
+$('#longSession').addEventListener('cancel', (e) => e.preventDefault());
+$('#disconnect').addEventListener('click', () => { disconnect(); status(''); });
 
 function disconnect() {
+  updated = false;
   session.stop();
   clearInterval(sessionTimer);
-  status = null;
-  plan = null;
+  setConnected(false); // first: the disconnect event must not look like a lost remote
   if (device?.gatt?.connected) device.gatt.disconnect();
-  setConnected(false);
 }
 function onDisconnected() {
+  if (!connected) return; // the page disconnected it itself
+  const pending = lastWritten !== hex(encodeBlock(readForm()));
   session.stop();
   clearInterval(sessionTimer);
   hideWarning();
-  status = null;
-  plan = null;
   setConnected(false);
-  deviceLine(updated ? 'notConnected' : 'notConnectedAuto'); // after an update the remote is off already
+  if (updated) status(''); // after an update the remote switches off by itself
+  else status(pending ? 'lostRemote' : 'notConnectedAuto', 'err');
   updated = false;
 }
 
-// ---- firmware update: fw/latest.json and the slot images, published on Pages from the latest GitHub Release ----
-let latest = null, latestError = 'fwNoRelease', status = null, plan = null, updating = false, updated = false;
+// ---- firmware update ----
 let fwState = { key: '', params: {}, kind: '' };
-function fwMsg(key, kind = '', params = {}) { fwState = { key, params, kind }; renderFw(); }
+function fwMsg(key, kind = '', p = {}) { fwState = { key, params: p, kind }; renderFw(); }
 
 function renderFw() {
   $('#fwLatest').textContent = latest ? tr('fwLatest', { version: latest.version }) : tr(latestError);
   $('#fwNotes').textContent = latest?.notes ?? '';
   $('#fwNotes').hidden = !latest?.notes;
-  let key = fwState.key, params = fwState.params, kind = fwState.kind;
+  let key = fwState.key, p = fwState.params, kind = fwState.kind;
   if (!key) { // nothing going on: say what the remote and the release allow
     kind = '';
     if (!latest) key = '';
     else if (!connected || !plan) key = 'fwConnectFirst';
     else {
-      params = { firmware: status.firmware, from: status.firmware, to: latest.version, volts: status.batteryV.toFixed(2) };
+      p = { firmware: remote.firmware, from: remote.firmware, to: latest.version, volts: remote.batteryV.toFixed(2) };
       key = { noOta: 'fwNoOta', upToDate: 'fwUpToDate', lowBattery: 'fwLowBattery', available: 'fwAvailable' }[plan.state] ?? '';
       if (plan.state === 'lowBattery' || plan.state === 'noOta') kind = 'err';
     }
   }
-  $('#fwMsg').textContent = key ? tr(key, params) : '';
+  $('#fwMsg').textContent = key ? tr(key, p) : '';
   $('#fwMsg').className = kind;
 }
 
@@ -518,7 +723,7 @@ async function loadLatest() {
     latest = null;
     latestError = e?.message === 'errLatest' ? 'errLatest' : 'fwNoRelease';
   }
-  if (status) plan = updatePlan(status, latest);
+  if (remote) plan = updatePlan(remote, latest);
   refreshButtons();
   renderFw();
 }
@@ -526,6 +731,7 @@ async function loadLatest() {
 $('#fwUpdate').addEventListener('click', async () => {
   if (plan?.state !== 'available' || !ch.ota) return;
   const p = plan, version = latest.version, bar = $('#fwProgress');
+  clearTimeout(saveTimer);
   updating = true;
   refreshButtons();
   try {
@@ -570,7 +776,10 @@ $('#fwUpdate').addEventListener('click', async () => {
 fillForm(defaults());
 for (const k of ['a', 'b']) { renderPickers(k); sel(k, 'action').value = DEFAULT_ACTION[k]; applyPreset(k); }
 showManual();
+setConnected(false);
 applyLang();
+focusKey('a', false);
+
 loadLatest();
 </script>
 </body>
