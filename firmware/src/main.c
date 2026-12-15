@@ -1,4 +1,4 @@
-/* UlpanIR: button A/B -> NEC frame with repeats while held; codes from DataFlash settings;
+/* UlpanIR: button A/B -> IR frame of the button's protocol, repeated while held as the protocol does; codes from DataFlash settings;
  * both buttons 4 s -> BLE configuration mode. Button released and frame done -> power latch released
  * (low battery: the indicator fades out first). */
 #include "battery.h"
@@ -8,20 +8,30 @@
 #include "dispatch.h"
 #include "ir_tx.h"
 #include "log.h"
-#include "nec.h"
+#include "ir_encode.h"
 #include "power.h"
 #include "remote.h"
 #include "settings_store.h"
+#include "toggle_store.h"
 
-static nec_frame_t frame;
+static ir_frame_t frame;
+static bool toggle; /* RC5/RC6 toggle bit of the current press */
 
 static void send(const out_t *o) {
-    if (o->kind == OUT_REPEAT) {
-        nec_encode_repeat(&frame);
-    } else if (o->kind == OUT_UNASSIGNED) {
-        nec_encode(0, 0, false, &frame); /* only the duration of a full frame is used */
+    int err;
+    if (o->kind == OUT_UNASSIGNED) {
+        button_code_t none = {true, IRP_NEC, 0, 0};
+        err = ir_encode(&none, false, &frame); /* only the duration of a full frame is used */
+    } else if (o->kind == OUT_REPEAT) {
+        err = ir_encode_repeat(&o->code, &frame);
     } else {
-        nec_encode(o->code.address, o->code.command, o->code.extended, &frame);
+        if (o->new_press && ir_protocol(o->code.protocol)->hold == HOLD_TOGGLE) toggle = toggle_next();
+        err = ir_encode(&o->code, toggle, &frame);
+    }
+    if (err) {
+        LOG("frame not built: %s 0x%lX/0x%X", ir_protocol(o->code.protocol)->name, (unsigned long)o->code.address,
+            o->code.command);
+        return;
     }
     ir_tx_start(&frame, o->kind != OUT_UNASSIGNED); /* no code: indicator flash, no IR */
 }
@@ -59,14 +69,14 @@ int main(void) {
     LOG("boot: UlpanIR fw %d.%d.%d", FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_VERSION_PATCH);
 #if defined(TEST_CODES) && TEST_CODES
     if (!settings.a.assigned && !settings.b.assigned) {
-        settings.a = (button_code_t){true, false, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND};
-        settings.b = (button_code_t){true, false, TEST_CODE_B_ADDRESS, TEST_CODE_B_COMMAND};
+        settings.a = (button_code_t){true, IRP_NEC, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND};
+        settings.b = (button_code_t){true, IRP_NEC, TEST_CODE_B_ADDRESS, TEST_CODE_B_COMMAND};
     }
 #endif
     log_settings(stored ? "settings" : "settings (flash empty or damaged)", &settings);
 
-    const remote_cfg_t cfg = {dispatch_period_ms(settings.repeat_hz), settings.repeat_mode == REPEAT_NEC_CODE,
-                              DEBOUNCE_MS, CONFIG_HOLD_MS};
+    remote_cfg_t cfg = {.debounce_ms = DEBOUNCE_MS, .config_hold_ms = CONFIG_HOLD_MS};
+    dispatch_remote_cfg(&settings, &cfg);
     remote_t remote;
     remote_init(&remote, &cfg);
     uint16_t vbat = battery_measure_mv(); /* before the first frame: no IR load on the battery */
@@ -89,13 +99,14 @@ int main(void) {
         }
         out_t o = dispatch_action(&settings, a);
         if (o.kind != OUT_NONE && !ir_tx_busy()) {
-            /* a frame lasts <= 68 ms, below the shortest 100 ms period: busy here means a missed tick */
+            /* every protocol's frame is shorter than its period (docs/ir_protocols.md): busy here means a missed tick */
             if (o.kind == OUT_UNASSIGNED)
                 LOG("%lu ms: %c has no code: flash, no IR", now, a.button == BTN_A ? 'A' : 'B');
             else if (o.kind == OUT_REPEAT)
-                LOG("%lu ms: %c NEC repeat", now, a.button == BTN_A ? 'A' : 'B');
+                LOG("%lu ms: %c %s repeat code", now, a.button == BTN_A ? 'A' : 'B', ir_protocol(o.code.protocol)->name);
             else
-                LOG("%lu ms: %c frame 0x%X/0x%02X", now, a.button == BTN_A ? 'A' : 'B', o.code.address, o.code.command);
+                LOG("%lu ms: %c %s frame 0x%lX/0x%X", now, a.button == BTN_A ? 'A' : 'B', ir_protocol(o.code.protocol)->name,
+                    (unsigned long)o.code.address, o.code.command);
             send(&o);
         } else if (o.kind != OUT_NONE) {
             LOG("%lu ms: frame skipped, previous one still sending", now);

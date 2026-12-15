@@ -12,7 +12,8 @@ static int fails;
         }                                                           \
     } while (0)
 
-static const uint8_t EXAMPLE[SETTINGS_BLOCK_LEN] = {0x01, 0x01, 0x32, 0x00, 0x02, 0x01, 0x32, 0x00, 0x03, 0x03, 0x00};
+/* block v2: A = NEC 0x32/0x02, B = NEC 0x32/0x03 */
+static const uint8_t EXAMPLE[SETTINGS_BLOCK_LEN] = {0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0x00, 0x01, 0x32, 0, 0, 0, 0x03, 0x00};
 
 static int save_calls;
 static const char *save_result;
@@ -49,7 +50,8 @@ static void test_config_write_invalid_keeps_settings(void) {
     settings_t before = work;
     uint8_t b[SETTINGS_BLOCK_LEN];
     memcpy(b, EXAMPLE, sizeof(b));
-    b[9] = 50; /* spec: 50 frames/s is rejected */
+    b[2] = 0x00;
+    b[3] = 0x01; /* NEC address 0x100: wider than 8 bits */
     save_calls = 0;
     CHECK(proto_config_write(b, sizeof(b), &work, fake_save) != NULL);
     CHECK(save_calls == 0 && memcmp(&work, &before, sizeof(work)) == 0);
@@ -76,7 +78,7 @@ static void test_config_read(void) {
 static void test_status(void) {
     uint8_t out[PROTO_STATUS_LEN];
     proto_status(2873, out);
-    CHECK(out[0] == 1 && out[1] == 0 && out[2] == 2 && out[3] == 0); /* proto 1, fw 0.2.0 */
+    CHECK(out[0] == 1 && out[1] == 0 && out[2] == 4 && out[3] == 0); /* proto 1, fw 0.4.0 */
     CHECK(out[4] == (2873 & 0xFF) && out[5] == (2873 >> 8));
 }
 
@@ -87,20 +89,20 @@ static void test_test_write(void) {
     /* 1 byte: current working settings -> A not assigned */
     uint8_t one[1] = {0};
     CHECK(proto_test_write(one, 1, &work, &code) != NULL);
-    /* 12 bytes: code from the page's unsaved block */
-    uint8_t twelve[12];
-    twelve[0] = 1;
-    memcpy(twelve + 1, EXAMPLE, SETTINGS_BLOCK_LEN);
-    CHECK(proto_test_write(twelve, 12, &work, &code) == NULL);
+    /* 16 bytes: code from the page's unsaved block */
+    uint8_t withblock[1 + SETTINGS_BLOCK_LEN];
+    withblock[0] = 1;
+    memcpy(withblock + 1, EXAMPLE, SETTINGS_BLOCK_LEN);
+    CHECK(proto_test_write(withblock, sizeof(withblock), &work, &code) == NULL);
     CHECK(code.assigned && code.address == 0x32 && code.command == 0x03);
     CHECK(!work.a.assigned); /* nothing stored */
     /* errors */
-    twelve[0] = 2;
-    CHECK(proto_test_write(twelve, 12, &work, &code) != NULL);
-    CHECK(proto_test_write(twelve, 5, &work, &code) != NULL);
-    twelve[0] = 0;
-    twelve[10] = 0; /* repeat_hz 0 in the passed block */
-    CHECK(proto_test_write(twelve, 12, &work, &code) != NULL);
+    withblock[0] = 2;
+    CHECK(proto_test_write(withblock, sizeof(withblock), &work, &code) != NULL);
+    CHECK(proto_test_write(withblock, 5, &work, &code) != NULL);
+    withblock[0] = 0;
+    withblock[1] = 1; /* block version 1 in the passed block */
+    CHECK(proto_test_write(withblock, sizeof(withblock), &work, &code) != NULL);
 }
 
 static void test_adv_name(void) {

@@ -4,11 +4,11 @@
 #define CONFIG_H
 #define DEBOUNCE_MS      20
 #define CONFIG_HOLD_MS   4000   /* both buttons this long -> BLE configuration mode */
-#define IR_CARRIER_HZ    38000
+#define IR_CARRIER_HZ    38000 /* until the first frame; then each frame sets its protocol's carrier */
 
 /* Firmware version reported by the BLE `status` characteristic. */
 #define FW_VERSION_MAJOR 0
-#define FW_VERSION_MINOR 2
+#define FW_VERSION_MINOR 4
 #define FW_VERSION_PATCH 0
 
 /* make TEST_CODES=1: on a clean chip (no valid settings in flash) use these codes instead of

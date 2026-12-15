@@ -13,11 +13,13 @@ typedef enum {
     ACT_STOP,   /* both buttons down while sending: abort the frame in progress */
     ACT_CONFIG, /* both buttons held config_hold_ms: enter the BLE config mode */
 } action_kind_t;
+/* ACT_SEND_FRAME: a new press. ACT_SEND_REPEAT: the next period while held, or a frame still owed after release
+ * (min_frames); dispatch turns it into the protocol's repeat (docs/ir_protocols.md). */
 typedef struct { action_kind_t kind; button_t button; } action_t;
 
 typedef struct {
-    uint16_t period_ms;  /* repeat period while held (333 = 3 frames/s) */
-    bool nec_repeat;     /* false: repeat the full frame; true: NEC repeat code */
+    uint16_t period_ms[2]; /* [0] = A, [1] = B: repeat period of the button's protocol */
+    uint8_t min_frames[2]; /* frames sent even for a short press (Sony: 3) */
     uint8_t debounce_ms; /* level must be stable this long */
     uint16_t config_hold_ms; /* both buttons this long -> ACT_CONFIG; 0 disables */
 } remote_cfg_t;
@@ -29,6 +31,7 @@ typedef struct {
     button_t active;
     bool wait_release; /* sequence ended: ignore buttons until both are released */
     uint32_t last_start;
+    uint8_t sent;       /* frames of the current press */
     bool both;          /* both buttons are down */
     bool config_sent;   /* ACT_CONFIG already given for this hold */
     uint32_t both_since;

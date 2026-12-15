@@ -1,4 +1,4 @@
-/* Host tests for the settings block v1 and the flash record (one copy + CRC) (docs/ble_protocol.md). */
+/* Host tests for the settings block v2 and the flash record (one copy + CRC) (docs/ble_protocol.md). */
 #include "settings.h"
 #include <stdio.h>
 #include <string.h>
@@ -12,135 +12,118 @@ static int fails;
         }                                                           \
     } while (0)
 
-/* Example from docs/ble_protocol.md: A = 0x32/0x02, B = 0x32/0x03, 3 frames/s, full frame. */
-static const uint8_t EXAMPLE[SETTINGS_BLOCK_LEN] = {0x01, 0x01, 0x32, 0x00, 0x02, 0x01, 0x32, 0x00, 0x03, 0x03, 0x00};
+/* Example from docs/ble_protocol.md: A = NEC 0x32/0x02, B = NEC 0x32/0x03. */
+static const uint8_t EXAMPLE[SETTINGS_BLOCK_LEN] = {0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0x00, 0x01, 0x32, 0, 0, 0, 0x03, 0x00};
+/* Panasonic TV power as in Flipper-IRDB: Kaseikyo (11), address 80 02 20 00, command D0 03; B not assigned. */
+static const uint8_t PANASONIC[SETTINGS_BLOCK_LEN] = {0x02, 0x17, 0x80, 0x02, 0x20, 0x00, 0xD0, 0x03, 0, 0, 0, 0, 0, 0, 0};
+
+static settings_t parsed(const uint8_t *b) {
+    settings_t s;
+    memset(&s, 0, sizeof(s));
+    CHECK(settings_parse(b, SETTINGS_BLOCK_LEN, &s) == NULL);
+    return s;
+}
+
+static const char *parse_mod(int at, uint8_t v) {
+    uint8_t b[SETTINGS_BLOCK_LEN];
+    settings_t s;
+    memcpy(b, EXAMPLE, sizeof(b));
+    b[at] = v;
+    return settings_parse(b, sizeof(b), &s);
+}
 
 static void test_defaults(void) {
     settings_t s;
     settings_defaults(&s);
     CHECK(!s.a.assigned && !s.b.assigned);
-    CHECK(s.repeat_hz == 3);
-    CHECK(s.repeat_mode == REPEAT_FULL_FRAME);
 }
 
-static void test_parse_example(void) {
-    settings_t s;
-    CHECK(settings_parse(EXAMPLE, sizeof(EXAMPLE), &s) == NULL);
-    CHECK(s.a.assigned && !s.a.extended && s.a.address == 0x32 && s.a.command == 0x02);
+static void test_parse_and_serialize(void) {
+    settings_t s = parsed(EXAMPLE);
+    CHECK(s.a.assigned && s.a.protocol == IRP_NEC && s.a.address == 0x32 && s.a.command == 0x02);
     CHECK(s.b.assigned && s.b.address == 0x32 && s.b.command == 0x03);
-    CHECK(s.repeat_hz == 3 && s.repeat_mode == REPEAT_FULL_FRAME);
-}
+    uint8_t out[SETTINGS_BLOCK_LEN];
+    settings_serialize(&s, out);
+    CHECK(memcmp(out, EXAMPLE, sizeof(out)) == 0);
 
-static void test_roundtrip_extended(void) {
-    settings_t s, t;
-    settings_defaults(&s);
-    s.a = (button_code_t){.assigned = true, .extended = true, .address = 0xBEEF, .command = 0x7A};
-    s.repeat_hz = 10;
-    s.repeat_mode = REPEAT_NEC_CODE;
-    uint8_t buf[SETTINGS_BLOCK_LEN];
-    settings_serialize(&s, buf);
-    CHECK(buf[1] == 0x03 && buf[2] == 0xEF && buf[3] == 0xBE && buf[4] == 0x7A);
-    CHECK(settings_parse(buf, sizeof(buf), &t) == NULL);
-    CHECK(memcmp(&s, &t, sizeof(s)) == 0);
-}
-
-static void test_serialize_example(void) {
-    settings_t s;
-    settings_parse(EXAMPLE, sizeof(EXAMPLE), &s);
-    uint8_t buf[SETTINGS_BLOCK_LEN];
-    settings_serialize(&s, buf);
-    CHECK(memcmp(buf, EXAMPLE, sizeof(buf)) == 0);
-}
-
-static const char *parse_mod(int off, uint8_t val) {
-    uint8_t b[SETTINGS_BLOCK_LEN];
-    memcpy(b, EXAMPLE, sizeof(b));
-    b[off] = val;
-    settings_t s;
-    return settings_parse(b, sizeof(b), &s);
+    s = parsed(PANASONIC);
+    CHECK(s.a.assigned && s.a.protocol == IRP_KASEIKYO && s.a.address == 0x00200280 && s.a.command == 0x03D0);
+    CHECK(!s.b.assigned);
+    settings_serialize(&s, out);
+    CHECK(memcmp(out, PANASONIC, sizeof(out)) == 0);
 }
 
 static void test_validation(void) {
-    settings_t s;
+    settings_t s, before;
     settings_defaults(&s);
-    settings_t before = s;
-    CHECK(settings_parse(EXAMPLE, 10, &s) != NULL);
-    CHECK(settings_parse(EXAMPLE, 12, &s) != NULL);
+    before = s;
+    CHECK(settings_parse(EXAMPLE, 14, &s) != NULL);
+    CHECK(settings_parse(EXAMPLE, 16, &s) != NULL);
     CHECK(memcmp(&s, &before, sizeof(s)) == 0); /* rejected: output untouched */
-    CHECK(parse_mod(0, 2) != NULL);
-    CHECK(parse_mod(1, 0x05) != NULL);
-    CHECK(parse_mod(5, 0x81) != NULL);
-    CHECK(parse_mod(3, 0x01) != NULL); /* A: address 0x0132 without 16-bit flag */
-    CHECK(parse_mod(9, 0) != NULL);
-    CHECK(parse_mod(9, 11) != NULL);
-    CHECK(parse_mod(9, 50) != NULL); /* spec scenario: 50 frames/s rejected */
-    CHECK(strstr(parse_mod(9, 50), "repeat_hz") != NULL); /* the reason names the field, for the log */
-    CHECK(strstr(parse_mod(3, 0x01), "address") != NULL);
-    CHECK(parse_mod(9, 1) == NULL);
-    CHECK(parse_mod(9, 10) == NULL);
-    CHECK(parse_mod(10, 2) != NULL);
-    /* unassigned button: address and command are not checked */
+    CHECK(parse_mod(0, 1) != NULL);             /* block v1 */
+    CHECK(parse_mod(1, 0x21) != NULL);          /* flags bit 5 */
+    CHECK(parse_mod(1, 0x1D) != NULL);          /* protocol 14: not defined */
+    CHECK(parse_mod(1, 0x1B) == NULL);          /* protocol 13 = Pioneer */
+    CHECK(parse_mod(3, 0x01) != NULL);          /* NEC address 0x132: wider than 8 bits */
+    CHECK(parse_mod(7, 0x01) != NULL);          /* NEC command 0x102: wider than 8 bits */
+    CHECK(parse_mod(8, 0x03) == NULL);          /* B = NECext: 16-bit address and command */
+    /* not assigned: address and command are not checked, the protocol is */
     uint8_t b[SETTINGS_BLOCK_LEN];
     memcpy(b, EXAMPLE, sizeof(b));
-    b[5] = 0x00;
-    b[7] = 0x12;
+    b[8] = 0x00;
+    b[10] = 0x12;
     CHECK(settings_parse(b, sizeof(b), &s) == NULL && !s.b.assigned);
+    b[8] = 0x1E; /* protocol 15, not assigned */
+    CHECK(settings_parse(b, sizeof(b), &s) != NULL);
+    /* Kaseikyo: address up to 26 bits, command up to 10 */
+    memcpy(b, PANASONIC, sizeof(b));
+    b[5] = 0x04; /* address 0x04200280: 27 bits */
+    CHECK(settings_parse(b, sizeof(b), &s) != NULL);
+    memcpy(b, PANASONIC, sizeof(b));
+    b[7] = 0x07; /* command 0x07D0: 11 bits */
+    CHECK(settings_parse(b, sizeof(b), &s) != NULL);
 }
 
-static void test_crc(void) {
-    /* CRC-16/CCITT-FALSE check value */
-    CHECK(settings_crc16((const uint8_t *)"123456789", 9) == 0x29B1);
-}
+static void test_crc(void) { CHECK(settings_crc16((const uint8_t *)"123456789", 9) == 0x29B1); }
 
 static void test_record(void) {
-    settings_t s, out;
-    settings_parse(EXAMPLE, sizeof(EXAMPLE), &s);
-    uint8_t rec[SETTINGS_RECORD_LEN], erased[SETTINGS_RECORD_LEN];
+    settings_t s = parsed(PANASONIC), out;
+    uint8_t rec[SETTINGS_RECORD_LEN], erased[SETTINGS_RECORD_LEN], torn[SETTINGS_RECORD_LEN];
     memset(erased, 0xFF, sizeof(erased));
+    memset(&out, 0, sizeof(out));
 
-    /* clean flash: not valid, defaults (nothing assigned) */
-    CHECK(!settings_record_unpack(erased, &out));
-    CHECK(!out.a.assigned && !out.b.assigned && out.repeat_hz == 3);
+    CHECK(!settings_record_unpack(erased, &out) && !out.a.assigned && !out.b.assigned);
 
-    /* layout: block, then CRC LE over the block */
     settings_record_pack(&s, rec);
-    CHECK(memcmp(rec, EXAMPLE, SETTINGS_BLOCK_LEN) == 0);
+    CHECK(memcmp(rec, PANASONIC, SETTINGS_BLOCK_LEN) == 0);
     uint16_t c = settings_crc16(rec, SETTINGS_BLOCK_LEN);
-    CHECK(rec[11] == (uint8_t)c && rec[12] == (uint8_t)(c >> 8));
-    CHECK(settings_record_unpack(rec, &out) && memcmp(&out, &s, sizeof(s)) == 0);
+    CHECK(rec[15] == (uint8_t)c && rec[16] == (uint8_t)(c >> 8));
+    CHECK(settings_record_unpack(rec, &out) && out.a.address == s.a.address && out.a.command == s.a.command &&
+          out.a.protocol == IRP_KASEIKYO);
 
-    /* interrupted write: the tail is still erased -> clean remote, never a mix of old and new codes */
-    uint8_t torn[SETTINGS_RECORD_LEN];
-    memcpy(torn, rec, sizeof(torn));
-    memset(torn + 5, 0xFF, SETTINGS_RECORD_LEN - 5);
-    CHECK(!settings_record_unpack(torn, &out) && !out.a.assigned && !out.b.assigned);
+    memcpy(torn, rec, sizeof(torn)); /* interrupted write: tail still erased */
+    memset(torn + 8, 0xFF, sizeof(torn) - 8);
+    CHECK(!settings_record_unpack(torn, &out) && !out.a.assigned);
 
-    /* single corrupted bit */
-    memcpy(torn, rec, sizeof(torn));
+    memcpy(torn, rec, sizeof(torn)); /* one bit flipped */
     torn[3] ^= 0x01;
     CHECK(!settings_record_unpack(torn, &out) && !out.a.assigned);
 
-    /* matching CRC but a block this firmware does not accept (future version) */
-    memcpy(torn, rec, sizeof(torn));
-    torn[0] = 2;
+    memcpy(torn, rec, sizeof(torn)); /* matching CRC, another block version (an old v1 record is just dropped) */
+    torn[0] = 1;
     c = settings_crc16(torn, SETTINGS_BLOCK_LEN);
-    torn[11] = (uint8_t)c;
-    torn[12] = (uint8_t)(c >> 8);
+    torn[15] = (uint8_t)c;
+    torn[16] = (uint8_t)(c >> 8);
     CHECK(!settings_record_unpack(torn, &out) && !out.a.assigned);
 }
 
 int main(void) {
     test_defaults();
-    test_parse_example();
-    test_roundtrip_extended();
-    test_serialize_example();
+    test_parse_and_serialize();
     test_validation();
     test_crc();
     test_record();
-    if (fails) {
-        printf("test_settings: %d failure(s)\n", fails);
-        return 1;
-    }
+    if (fails) return 1;
     printf("test_settings: ok\n");
     return 0;
 }

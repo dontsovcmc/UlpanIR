@@ -5,8 +5,9 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-static const remote_cfg_t CFG3 = {.period_ms = 333, .nec_repeat = false, .debounce_ms = 20};
-static const remote_cfg_t CFG4 = {.period_ms = 333, .nec_repeat = false, .debounce_ms = 20, .config_hold_ms = 4000};
+/* periods of A/B as two protocols would give them: 333 ms, and a Sony-like code (45 ms, 3 frames) on B */
+static const remote_cfg_t CFG3 = {.period_ms = {333, 333}, .min_frames = {1, 1}, .debounce_ms = 20};
+static const remote_cfg_t CFG4 = {.period_ms = {333, 333}, .min_frames = {1, 1}, .debounce_ms = 20, .config_hold_ms = 4000};
 
 typedef struct { int frames, repeats, a, b, stops, configs; uint32_t last_start, config_at, stop_at; } tally_t;
 
@@ -41,17 +42,32 @@ static void test_hold_2s_at_3_per_s_gives_6_to_7_frames_then_stops(void) {
     tally_t after = {0};
     run(&r, &now, 2000, false, false, &after);
     /* spec: 6-7 frames; after release sending stops within one repeat period */
-    CHECK(t.frames + after.frames >= 6 && t.frames + after.frames <= 7);
-    CHECK(after.frames == 0 || after.last_start < release + CFG3.period_ms);
+    int sent = t.frames + t.repeats + after.frames + after.repeats;
+    CHECK(sent >= 6 && sent <= 7);
+    CHECK(after.frames + after.repeats == 0 || after.last_start < release + CFG3.period_ms[0]);
 }
 
-static void test_nec_repeat_mode_sends_frame_then_repeats(void) {
-    remote_cfg_t cfg = CFG3; cfg.nec_repeat = true;
+static void test_hold_sends_frame_then_repeat_ticks(void) {
+    /* the first action of a press is a new frame, every later one a repeat (dispatch picks the protocol's kind) */
     remote_t r; uint32_t now = 0; tally_t t = {0};
-    remote_init(&r, &cfg);
+    remote_init(&r, &CFG3);
     run(&r, &now, 2000, true, false, &t);
     CHECK(t.frames == 1);
     CHECK(t.repeats >= 5 && t.repeats <= 6);
+}
+
+static void test_min_frames_after_short_press(void) {
+    /* Sony: 3 frames 45 ms apart even when the button is let go after 30 ms */
+    remote_cfg_t cfg = {.period_ms = {110, 45}, .min_frames = {1, 3}, .debounce_ms = 20};
+    remote_t r; uint32_t now = 0; tally_t t = {0};
+    remote_init(&r, &cfg);
+    run(&r, &now, 50, false, true, &t);
+    run(&r, &now, 1000, false, false, &t);
+    CHECK(t.frames == 1 && t.repeats == 2 && t.b == 3);
+    /* the period of each button is its own: holding A 1 s at 110 ms gives 1 + 8 or 9 */
+    tally_t ta = {0};
+    run(&r, &now, 1000, true, false, &ta);
+    CHECK(ta.frames == 1 && ta.repeats >= 8 && ta.repeats <= 9);
 }
 
 static void test_button_b_sends_only_b(void) {
@@ -162,7 +178,8 @@ int main(void) {
     test_config_disabled();
     test_short_press_sends_one_frame();
     test_hold_2s_at_3_per_s_gives_6_to_7_frames_then_stops();
-    test_nec_repeat_mode_sends_frame_then_repeats();
+    test_hold_sends_frame_then_repeat_ticks();
+    test_min_frames_after_short_press();
     test_button_b_sends_only_b();
     test_bounce_shorter_than_debounce_is_ignored();
     test_second_button_while_first_held_is_ignored();

@@ -1,19 +1,20 @@
-// node --test web/test
+// Host tests of the page logic: block v2 (docs/ble_protocol.md), protocols (docs/ir_protocols.md), i18n, session timers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, necBytes, hex, parseHex,
-  Session,
+  UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
+  Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
+import { DEVICES, findPreset } from '../devices.js';
 
-// Example from docs/ble_protocol.md: A = 0x32/0x02, B = 0x32/0x03, 3 frames/s, full frame.
-const EXAMPLE = [0x01, 0x01, 0x32, 0x00, 0x02, 0x01, 0x32, 0x00, 0x03, 0x03, 0x00];
+// Same bytes as firmware/test/test_settings.c: A = NEC 0x32/0x02, B = NEC 0x32/0x03.
+const EXAMPLE = [0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0x00, 0x01, 0x32, 0, 0, 0, 0x03, 0x00];
+// Panasonic TV power as in Flipper-IRDB: Kaseikyo (11), address 80 02 20 00, command D0 03; B not assigned.
+const PANASONIC = [0x02, 0x17, 0x80, 0x02, 0x20, 0x00, 0xd0, 0x03, 0, 0, 0, 0, 0, 0, 0];
 const exampleSettings = () => ({
-  a: { assigned: true, extended: false, address: 0x32, command: 0x02 },
-  b: { assigned: true, extended: false, address: 0x32, command: 0x03 },
-  repeatHz: 3,
-  repeatMode: 0,
+  a: { assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02 },
+  b: { assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x03 },
 });
 
 test('UUIDs match docs/ble_protocol.md', () => {
@@ -21,63 +22,64 @@ test('UUIDs match docs/ble_protocol.md', () => {
   assert.equal(UUID.test, 'd5e80005-b2f6-4b31-98c6-7923e11860fc');
 });
 
-test('encode: documented example bytes', () => {
+test('block v2: documented examples, both ways', () => {
+  assert.equal(BLOCK_LEN, 15);
   assert.deepEqual([...encodeBlock(exampleSettings())], EXAMPLE);
-});
-
-test('decode: example and 16-bit address round trip', () => {
   assert.deepEqual(decodeBlock(Uint8Array.from(EXAMPLE)), exampleSettings());
-  const s = defaults();
-  s.a = { assigned: true, extended: true, address: 0xbeef, command: 0x7a };
-  s.repeatHz = 10;
-  s.repeatMode = 1;
-  const bytes = encodeBlock(s);
-  assert.deepEqual([...bytes.slice(1, 5)], [0x03, 0xef, 0xbe, 0x7a]);
-  assert.deepEqual(decodeBlock(bytes), s);
+  const pan = decodeBlock(Uint8Array.from(PANASONIC));
+  assert.deepEqual(pan.a, { assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0 });
+  assert.equal(pan.b.assigned, false);
+  assert.deepEqual([...encodeBlock(pan)], PANASONIC);
 });
 
 test('decode: DataView from Web Bluetooth', () => {
-  const dv = new DataView(Uint8Array.from(EXAMPLE).buffer);
-  assert.equal(decodeBlock(dv).b.command, 0x03);
+  const dv = new DataView(Uint8Array.from([0xee, ...PANASONIC]).buffer, 1, BLOCK_LEN);
+  assert.equal(decodeBlock(dv).a.address, 0x00200280);
 });
 
-test('decode: wrong version or length is rejected', () => {
-  assert.throws(() => decodeBlock(Uint8Array.from([2, ...EXAMPLE.slice(1)])), { message: 'errBlockVersion' });
-  assert.throws(() => decodeBlock(Uint8Array.from(EXAMPLE.slice(0, 10))), { message: 'errBlockLength' });
+test('decode: wrong version, length or protocol is rejected', () => {
+  assert.throws(() => decodeBlock(Uint8Array.from([0x01, 1, 0x32, 0, 2, 1, 0x32, 0, 3, 3, 0])), /errBlockLength/);
+  assert.throws(() => decodeBlock(Uint8Array.from([0x01, ...EXAMPLE.slice(1)])), /errBlockVersion/);
+  const b = Uint8Array.from(EXAMPLE);
+  b[1] = 0x1d; // protocol 14
+  assert.throws(() => decodeBlock(b), /errBlockProtocol/);
 });
 
-test('validate: spec scenario, 50 frames/s is not sent', () => {
+test('protocols: the same table as the firmware (docs/ir_protocols.md)', () => {
+  assert.equal(PROTOCOLS.length, 14);
+  assert.deepEqual(PROTOCOLS.map((p) => p.id), [...Array(14).keys()]);
+  const k = protocolInfo(IRP.KASEIKYO);
+  assert.deepEqual([k.name, k.carrierHz, k.addressBits, k.commandBits, k.hold, k.periodMs, k.minFrames],
+    ['Kaseikyo', 36700, 26, 10, 'fullFrame', 130, 1]);
+  assert.equal(protocolInfo(IRP.SIRC).minFrames, 3);
+  assert.equal(protocolInfo(IRP.RCA).periodMs, 100); // no published period: default
+  assert.equal(protocolInfo(14), null);
+});
+
+test('validate: field width by protocol', () => {
   const s = exampleSettings();
-  s.repeatHz = 50;
-  assert.deepEqual(validate(s), { key: 'errRepeatHz', params: {} });
-  assert.equal(t('ru', 'errRepeatHz'), 'Частота повторов — от 1 до 10 кадров/с');
+  assert.equal(validate(s), null);
+  s.a.address = 0x100;
+  assert.equal(validate(s).key, 'errAddressBits');
+  s.a.protocol = IRP.NECEXT;
+  assert.equal(validate(s), null);
+  s.a.command = 0x10000;
+  assert.equal(validate(s).key, 'errCommandBits');
+  s.a = { assigned: true, protocol: IRP.KASEIKYO, address: 0x03ffffff, command: 0x3ff };
+  assert.equal(validate(s), null);
+  s.a.address = 0x04000000;
+  assert.equal(validate(s).params.bits, 26);
+  s.a = { assigned: true, protocol: IRP.NEC, address: NaN, command: 1 };
+  assert.equal(validate(s).key, 'errHex');
 });
 
-test('validate: ranges', () => {
+test('validate: unassigned button — fields not checked, protocol is', () => {
   const s = exampleSettings();
+  s.b = { assigned: false, protocol: IRP.NEC, address: NaN, command: NaN };
   assert.equal(validate(s), null);
-  s.repeatHz = 0;
-  assert.equal(validate(s).key, 'errRepeatHz');
-  s.repeatHz = 10;
-  assert.equal(validate(s), null);
-  s.a.address = 0x132; // 8-bit address too large
-  assert.deepEqual(validate(s), { key: 'errAddress8', params: { button: 'A' } });
-  s.a.extended = true;
-  assert.equal(validate(s), null);
-  s.a.command = 0x100;
-  assert.equal(validate(s).key, 'errCommand');
-  s.a.command = 0x10;
-  s.b.address = NaN; // not a hex number in the form
-  assert.deepEqual(validate(s), { key: 'errHex', params: { button: 'B' } });
-  s.b.address = 0x32;
-  s.repeatMode = 2;
-  assert.equal(validate(s).key, 'errRepeatMode');
-});
-
-test('validate: unassigned button fields are not checked', () => {
-  const s = exampleSettings();
-  s.b = { assigned: false, extended: false, address: NaN, command: NaN };
-  assert.equal(validate(s), null);
+  assert.equal(encodeBlock(s)[8], 0x00);
+  s.b.protocol = 14;
+  assert.equal(validate(s).key, 'errProtocol');
 });
 
 test('device: one rejection code', () => {
@@ -108,38 +110,34 @@ test('i18n: placeholders, fallback to English', () => {
 });
 
 test('i18n: every key used by validate exists', () => {
-  for (const k of ['errHex', 'errAddress8', 'errAddress16', 'errCommand', 'errRepeatHz', 'errRepeatMode',
-    'errBlockLength', 'errBlockVersion', 'errStatusLength']) assert.ok(k in STRINGS.en, k);
+  for (const k of ['errHex', 'errProtocol', 'errAddressBits', 'errCommandBits', 'errBlockLength', 'errBlockVersion',
+    'errBlockProtocol', 'errStatusLength', 'protocolInfo']) assert.ok(k in STRINGS.en, k);
+  for (const p of PROTOCOLS) assert.ok(`hold_${p.hold}` in STRINGS.en, p.hold);
 });
 
 test('status: version and battery volts', () => {
-  assert.deepEqual(decodeStatus(Uint8Array.from([1, 0, 2, 0, 0x39, 0x0b])), {
-    proto: 1, firmware: '0.2.0', batteryV: 2.873,
+  assert.deepEqual(decodeStatus(Uint8Array.from([1, 0, 4, 0, 0x39, 0x0b])), {
+    proto: 1, firmware: '0.4.0', batteryV: 2.873,
   });
 });
 
 test('test payload: button + unsaved block', () => {
   const p = testPayload(1, exampleSettings());
-  assert.equal(p.length, 12);
+  assert.equal(p.length, 16);
   assert.equal(p[0], 1);
   assert.deepEqual([...p.slice(1)], EXAMPLE);
 });
 
-test('NEC byte preview', () => {
-  assert.equal(hex(necBytes({ assigned: true, extended: false, address: 0x32, command: 0x02 })), '32 CD 02 FD');
-  assert.equal(hex(necBytes({ assigned: true, extended: true, address: 0x1234, command: 0x02 })), '34 12 02 FD');
-  assert.equal(necBytes({ assigned: false, extended: false, address: 0, command: 0 }), null);
-});
-
-test('parseHex', () => {
+test('parseHex: up to 8 digits', () => {
   assert.equal(parseHex('0x32'), 0x32);
-  assert.equal(parseHex(' 1234 '), 0x1234);
-  assert.ok(Number.isNaN(parseHex('xyz')));
-  assert.ok(Number.isNaN(parseHex('12345')));
+  assert.equal(parseHex('32'), 0x32);
+  assert.equal(parseHex(' 0X00200280 '), 0x00200280);
+  assert.ok(Number.isNaN(parseHex('0x123456789')));
   assert.ok(Number.isNaN(parseHex('')));
+  assert.ok(Number.isNaN(parseHex('xyz')));
+  assert.equal(hex([0x02, 0xab]), '02 AB');
 });
 
-// Session timers: run a fake clock in 1 s steps and collect what the page is told to do.
 function run(session, from, to, log) {
   for (let t = from; t <= to; t += 1000) {
     const a = session.tick(t);
@@ -196,4 +194,16 @@ test('session: accelerated timers (debug parameter)', () => {
   s.start(0);
   run(s, 0, 20_000, log);
   assert.deepEqual(log.filter(([a]) => a !== 'ping'), [['warn', 9000], ['disconnect', 15000]]);
+});
+
+test('device list: presets are found again by protocol, address and command', () => {
+  const tv = DEVICES.tv.brands.panasonic.models.tzz00000009a.buttons.powerToggle;
+  assert.deepEqual(tv, { protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0 });
+  assert.deepEqual(findPreset({ assigned: true, ...tv }), { type: 'tv', brand: 'panasonic', model: 'tzz00000009a', action: 'powerToggle' });
+  assert.equal(findPreset({ assigned: true, protocol: IRP.NECEXT, address: tv.address, command: tv.command }), null);
+  assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02 }).action, 'power');
+  assert.equal(findPreset({ assigned: false, protocol: IRP.NEC, address: 0x32, command: 0x02 }), null);
+  for (const t of Object.values(DEVICES)) for (const b of Object.values(t.brands)) for (const m of Object.values(b.models))
+    for (const c of Object.values(m.buttons))
+      assert.equal(validate({ a: { assigned: true, protocol: IRP.NEC, ...c }, b: defaults().b }), null);
 });
