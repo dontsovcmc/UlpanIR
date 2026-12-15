@@ -104,8 +104,8 @@ test('i18n: every language has every key with the same placeholders', () => {
 });
 
 test('i18n: placeholders, fallback to English', () => {
-  assert.equal(t('en', 'codeSent', { button: 'B' }), 'Code B sent');
-  assert.equal(t('ru', 'errHex', { button: 'A' }).startsWith('Кнопка A:'), true);
+  assert.equal(t('en', 'connectFailed', { error: 'timeout' }), 'Could not connect: timeout');
+  assert.equal(t('ru', 'errHex', { button: t('ru', 'buttonA') }).startsWith('Большая кнопка:'), true);
   assert.equal(t('de', 'connect'), 'Connect');
   assert.equal(t('en', 'noSuchKey'), 'noSuchKey');
 });
