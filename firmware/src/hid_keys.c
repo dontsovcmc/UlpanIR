@@ -9,6 +9,8 @@ static const hid_key_info_t keys[HID_KEY_COUNT] = {
     [HID_KEY_PAGE_DOWN] = {HID_REPORT_KEYBOARD, 0x4E, false}, /* Keyboard PageDown */
     /* Volume Decrement held: the iPhone camera records video while it is down (QuickTake), stops on release */
     [HID_KEY_VIDEO] = {HID_REPORT_CONSUMER, 0xEA, true},
+    [HID_KEY_ENTER] = {HID_REPORT_KEYBOARD, 0x28, false}, /* Keyboard Return (ENTER) */
+    [HID_KEY_NONE] = {HID_REPORT_NONE, 0, false},          /* not used */
 };
 
 const hid_key_info_t *hid_key(uint8_t key) { return key < HID_KEY_COUNT ? &keys[key] : NULL; }

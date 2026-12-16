@@ -23,6 +23,9 @@ int main(void) {
     CHECK(hid_key(HID_KEY_VIDEO)->hold);
     CHECK(!hid_key(HID_KEY_NEXT)->hold && !hid_key(HID_KEY_PREV)->hold && !hid_key(HID_KEY_SHUTTER)->hold);
     CHECK(!hid_key(HID_KEY_PAGE_UP)->hold && !hid_key(HID_KEY_PAGE_DOWN)->hold);
+    CHECK(HID_KEY_ENTER == 6 && hid_key(HID_KEY_ENTER)->report == HID_REPORT_KEYBOARD && hid_key(HID_KEY_ENTER)->code == 0x28);
+    CHECK(!hid_key(HID_KEY_ENTER)->hold);
+    CHECK(HID_KEY_NONE == 7 && hid_key(HID_KEY_NONE)->report == HID_REPORT_NONE); /* "not used": sends nothing */
     CHECK(hid_key(HID_KEY_COUNT) == NULL && hid_key(0xFF) == NULL);
 
     /* keyboard as soon as one button has an arrow; remote only with two shutters. Same table in protocol.test.mjs */
@@ -34,6 +37,10 @@ int main(void) {
     CHECK(hid_kind(HID_KEY_VIDEO, HID_KEY_SHUTTER) == HID_KIND_REMOTE);
     CHECK(hid_kind(HID_KEY_PAGE_UP, HID_KEY_VIDEO) == HID_KIND_KEYBOARD);
     CHECK(hid_kind(HID_KEY_SHUTTER, HID_KEY_PAGE_DOWN) == HID_KIND_KEYBOARD);
+    CHECK(hid_kind(HID_KEY_NONE, HID_KEY_NONE) == HID_KIND_REMOTE);
+    CHECK(hid_kind(HID_KEY_NONE, HID_KEY_SHUTTER) == HID_KIND_REMOTE);
+    CHECK(hid_kind(HID_KEY_NEXT, HID_KEY_NONE) == HID_KIND_KEYBOARD);
+    CHECK(hid_kind(HID_KEY_ENTER, HID_KEY_SHUTTER) == HID_KIND_KEYBOARD);
     if (fails) return 1;
     printf("test_hid_keys: ok\n");
     return 0;

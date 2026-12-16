@@ -474,6 +474,8 @@ const I = {
   keyShutter: '<path d="M3 8.5a2 2 0 0 1 2-2h2.4l1.6-2.2h6l1.6 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>',
   keyPageUp: '<path d="M5 4.5h14M12 20V9M6.5 14.5 12 9l5.5 5.5"/>',
   keyPageDown: '<path d="M5 19.5h14M12 4v11M6.5 9.5 12 15l5.5-5.5"/>',
+  keyEnter: '<path d="M19.5 5v7.5a2 2 0 0 1-2 2H5M9.5 10 5 14.5 9.5 19"/>',
+  keyNone: '<circle cx="12" cy="12" r="8"/><path d="m6.5 17.5 11-11"/>',
   keyVideo: '<rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/>',
   freeze: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M10 8.5v5M14 8.5v5M8.5 21h7"/>',
   volUp: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 12h5M18 9.5v5"/>',
@@ -588,7 +590,8 @@ const keyName = (id, short) => tr((short ? 'keyShort' : 'key') + (keyInfo(id)?.n
 function renderKeys(k) {
   const select = panelOf(k).querySelector('[data-key]'), keep = select.value;
   // the action and the key the remote presses: "Next slide (right arrow →)"; only the keys this remote's firmware takes
-  setOptions(select, keysFor(remote?.firmware).map((x) => [String(x.id), `${keyName(x.id)} (${tr('keyCap' + x.name)})`]), keep);
+  setOptions(select, keysFor(remote?.firmware).map((x) =>
+    [String(x.id), x.report === 'none' ? keyName(x.id) : `${keyName(x.id)} (${tr('keyCap' + x.name)})`]), keep);
   renderKeyIcon(k);
 }
 function renderKeyIcon(k) {

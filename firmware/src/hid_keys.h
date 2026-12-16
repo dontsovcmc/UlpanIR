@@ -13,10 +13,12 @@ typedef enum {
     HID_KEY_PAGE_UP = 3,   /* keyboard "Page Up": slides, some programs and clickers use it (fw 0.7.0) */
     HID_KEY_PAGE_DOWN = 4, /* keyboard "Page Down" */
     HID_KEY_VIDEO = 5,     /* iPhone video: consumer "volume down" held while the button is down (QuickTake) */
+    HID_KEY_ENTER = 6,     /* keyboard "Enter" */
+    HID_KEY_NONE = 7,      /* not used: the button sends nothing */
     HID_KEY_COUNT
 } hid_key_t;
 
-typedef enum { HID_REPORT_KEYBOARD = 0, HID_REPORT_CONSUMER = 1 } hid_report_t;
+typedef enum { HID_REPORT_KEYBOARD = 0, HID_REPORT_CONSUMER = 1, HID_REPORT_NONE = 2 } hid_report_t;
 
 typedef struct {
     hid_report_t report;

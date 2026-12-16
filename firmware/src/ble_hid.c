@@ -90,7 +90,7 @@ static void send_key(hb_event_t button, bool tap) {
     if (button != HB_A && button != HB_B) return;
     uint8_t key = button == HB_A ? work->key_a : work->key_b;
     const hid_key_info_t *k = hid_key(key);
-    if (!k) return;
+    if (!k || k->report == HID_REPORT_NONE) return; /* "not used" */
     if (!flush_release()) { /* the previous key is still held on the host: this press is dropped */
         LOG("hid: %c dropped, previous release still queued", button == HB_A ? 'A' : 'B');
         return;
@@ -194,6 +194,12 @@ static void session_step(void) {
     tmos_start_task(task_id, EVT_SESSION, MS1_TO_SYSTEM_TIME(next));
 }
 
+/* A button set to "not used": its press neither sends nor flashes nor wakes a pending key. */
+static bool button_unused(hb_event_t e) {
+    const hid_key_info_t *k = hid_key(e == HB_A ? work->key_a : e == HB_B ? work->key_b : HID_KEY_COUNT);
+    return k && k->report == HID_REPORT_NONE;
+}
+
 static void buttons_step(void) {
     if (ending) return;
     uint32_t now = now_ms();
@@ -204,7 +210,7 @@ static void buttons_step(void) {
     }
     if (e == HB_A_UP || e == HB_B_UP)
         release_key(e);
-    else if (e != HB_NONE)
+    else if (e != HB_NONE && !button_unused(e))
         send_key(hid_session_press(&session, now, e), false);
     if (hid_buttons_busy(&buttons)) tmos_start_task(task_id, EVT_BUTTONS, MS1_TO_SYSTEM_TIME(POLL_MS));
     session_step();
