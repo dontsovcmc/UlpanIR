@@ -288,3 +288,20 @@ export function* otaChunks(image, chunk = OTA.chunk) {
 }
 
 export const otaEnd = () => Uint8Array.of(OTA.end);
+
+// ---- Errors for people: a browser or Bluetooth exception → i18n key with the cause and what to do. The technical text
+// goes only to the console.
+export function errorReason(e) {
+  const name = e?.name ?? '', msg = String(e?.message ?? e ?? '');
+  if (/adapter|Bluetooth is (not available|disabled|off)|Bluetooth.*unavailable/i.test(msg)) return 'whyNoAdapter';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'whyDenied';
+  if (name === 'NetworkError' || /disconnected|connection (was )?(lost|closed)|Connection attempt failed|out of range|no longer/i.test(msg))
+    return 'whyLost';
+  if (name === 'NotFoundError' || /No (Services|Characteristics) matching/i.test(msg)) return 'whyNotRemote';
+  if (/already in progress/i.test(msg)) return 'whyBusy';
+  if (name === 'TimeoutError' || /timed? ?out/i.test(msg)) return 'whyTimeout';
+  if ((name === 'TypeError' && /fetch|network/i.test(msg)) || /^HTTP \d+/.test(msg)) return 'whyDownload';
+  if (name === 'NotSupportedError' || name === 'InvalidModificationError' || /GATT (operation|Error)|not permitted/i.test(msg))
+    return 'whyRefused';
+  return 'whyUnknown';
+}
