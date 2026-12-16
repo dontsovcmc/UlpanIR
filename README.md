@@ -87,3 +87,5 @@ https://dontsovcmc.github.io/UlpanIR/
 ## Лицензия
 
 [MIT](LICENSE).
+
+Спасибо [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) (CC0) за помощь с кодами кнопок.
