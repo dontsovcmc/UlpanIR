@@ -4,7 +4,7 @@
 
 `index.html` + `protocol.js` — статическая страница без сборки: Web Bluetooth в Chrome и Edge
 (Windows, macOS, Linux, Android). Протокол — `docs/ble_protocol.md`, требования —
-`openspec/changes/add-remote-config/specs/remote-config/spec.md`.
+`openspec/changes/archive/2026-12-16-add-remote-config/specs/remote-config/spec.md`.
 
 | Файл | Что |
 |---|---|
@@ -65,7 +65,9 @@ push в `main`, затрагивающем `web/` или исходники ст
 
 - Проверено: тесты логики; в Chrome (macOS) в просмотре без пульта — список из восьми пунктов, подсказка у видео,
   иконки и подписи на картинке пульта, без ошибок в консоли.
-- Не проверено на пульте: Page Up/Down и Enter на ноутбуке, «не используется» и видео удержанием на iPhone.
+- Проверено 16.12.2026 на плате v0.1 (0.7.1): «Снимок» и «Видео на iPhone» на iPhone, «громкость +/−» на Mac, Mac
+  сразу видит «UlpanIR_XXXX» в списке Bluetooth и показывает заряд в процентах.
+- Не проверено на пульте: Page Up/Down, Enter и стрелки на ноутбуке, «не используется» — владелец решил не проверять.
 
 ## Выбор кода из списка
 
