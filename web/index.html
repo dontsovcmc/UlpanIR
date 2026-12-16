@@ -190,6 +190,10 @@
   #fwProgress::-webkit-progress-bar { background: var(--well); }
   #fwProgress::-webkit-progress-value { background: var(--ir); }
   #fwProgress::-moz-progress-bar { background: var(--ir); }
+  /* no value yet (the remote prepares): a stripe runs along the bar */
+  #fwProgress:indeterminate { background: linear-gradient(90deg, var(--well) 0 35%, var(--ir) 35% 65%, var(--well) 65%) 0 0 / 300% 100%; animation: fwRun 1.2s linear infinite; }
+  #fwProgress:indeterminate::-webkit-progress-bar { background: transparent; }
+  @keyframes fwRun { from { background-position: 100% 0; } to { background-position: 0 0; } }
   footer { border-top: 1px solid var(--hair); padding: 22px 0 40px; color: var(--steel); font-size: 13px; text-align: center; display: grid; gap: 4px; }
   #device { font-family: var(--mono); }
   .lang { position: relative; }
@@ -845,6 +849,7 @@ function refreshButtons() {
   // these need the remote itself: the check sends a code, the model finder sends codes
   form.querySelectorAll('[data-test], [data-find]').forEach((b) => { b.disabled = !connected; });
   $('#fwUpdate').disabled = !connected || updating || !ch.ota || plan?.state !== 'available';
+  $('#fwUpdate').textContent = tr(updating ? 'fwUpdating' : 'fwUpdate');
 }
 
 async function readAll() {
@@ -1091,6 +1096,35 @@ async function loadLatest() {
   renderFw();
 }
 
+// The image with progress by bytes; no data for 20 s — the download is dropped (it would hang otherwise).
+async function download(url, onBytes) {
+  const ctrl = new AbortController();
+  let timer;
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), 20_000); };
+  arm();
+  try {
+    const r = await fetch(url, { cache: 'no-cache', signal: ctrl.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const parts = [], reader = r.body.getReader();
+    let got = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      arm();
+      parts.push(value);
+      got += value.length;
+      onBytes(got);
+    }
+    const image = new Uint8Array(got);
+    let at = 0;
+    for (const part of parts) { image.set(part, at); at += part.length; }
+    return image;
+  } catch (e) {
+    if (e?.name === 'AbortError') throw new TypeError('network: no data for 20 s');
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+
 $('#fwUpdate').addEventListener('click', async () => {
   if (plan?.state !== 'available' || !ch.ota) return;
   const p = plan, version = latest.version, bar = $('#fwProgress');
@@ -1098,17 +1132,21 @@ $('#fwUpdate').addEventListener('click', async () => {
   updating = true;
   refreshButtons();
   try {
-    fwMsg('fwDownloading', '', { version });
-    const r = await fetch(`fw/${p.file}`, { cache: 'no-cache' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const image = new Uint8Array(await r.arrayBuffer());
-    // spec "Проверка SHA-256": a damaged download is never sent
-    if (image.length !== p.size || (await sha256Hex(image)) !== p.sha256) { fwMsg('fwBadImage', 'err'); return; }
     bar.value = 0;
     bar.hidden = false;
+    fwMsg('fwDownloading', '', { version, percent: 0 });
+    const image = await download(`fw/${p.file}`, (got) => {
+      const percent = Math.min(100, Math.floor((got * 100) / p.size));
+      bar.value = percent;
+      fwMsg('fwDownloading', '', { version, percent });
+    });
+    // spec "Проверка SHA-256": a damaged download is never sent
+    if (image.length !== p.size || (await sha256Hex(image)) !== p.sha256) { fwMsg('fwBadImage', 'err'); return; }
     // Big chunks need ATT MTU 247. If Chrome did not get it, the very first chunk is refused (a long write the remote
     // does not take): start over with chunks that fit MTU 23 — slower, but it goes through.
     const send = async (chunk) => {
+      bar.removeAttribute('value'); // the remote prepares: no percent yet
+      fwMsg('fwPreparing');
       await gatt(() => ch.ota.writeValueWithResponse(otaBegin(p.slot, image.length, p.sha256)));
       let shown = -1;
       for (const c of otaChunks(image, chunk)) {
