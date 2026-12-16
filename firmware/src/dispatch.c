@@ -15,8 +15,8 @@ out_t dispatch_action(const settings_t *s, action_t a) {
     out_t o = {OUT_NONE, {0}, false};
     if ((a.kind != ACT_SEND_FRAME && a.kind != ACT_SEND_REPEAT) || a.button == BTN_NONE) return o;
     const button_code_t *code = (a.button == BTN_A) ? &s->a : &s->b;
-    if (!code->assigned) {
-        o.kind = OUT_UNASSIGNED; /* no IR; the indicator flashes as for a frame (owner, 27.11.2026) */
+    if (!code->assigned) { /* no IR: a double flash once per press, nothing while held (owner, 16.12.2026) */
+        if (a.kind == ACT_SEND_FRAME) o.kind = OUT_UNASSIGNED;
         return o;
     }
     const ir_protocol_info_t *p = ir_protocol(code->protocol);

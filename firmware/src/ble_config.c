@@ -23,7 +23,8 @@
 
 #define TIMEOUT_MS  60000
 #define ERR_REJECTED 0x80 /* the only error the page gets; the reason is in the log */
-#define BLINK_MS    250
+#define BLINK_ON_MS     200  /* config mode: a calm flash ... */
+#define BLINK_PERIOD_MS 2000 /* ... once every 2 s (owner, 16.12.2026; was 250/250 ms) */
 #define ADV_INTERVAL 160 /* 100 ms in 0.625 ms units */
 #define RESTART_MS  300 /* after the accepted `end`: let the write response go out first */
 
@@ -231,11 +232,9 @@ static tmosEvents process_event(tmosTaskID id, tmosEvents events) {
         return events ^ EVT_START;
     }
     if (events & EVT_BLINK) {
-        if (!ir_tx_busy()) { /* during a test frame the LED shows the frame */
-            led_on = !led_on;
-            led_set(led_on);
-        }
-        tmos_start_task(task_id, EVT_BLINK, MS1_TO_SYSTEM_TIME(BLINK_MS));
+        led_on = !led_on;
+        if (!ir_tx_busy()) led_set(led_on); /* during a test frame the LED shows the frame */
+        tmos_start_task(task_id, EVT_BLINK, MS1_TO_SYSTEM_TIME(led_on ? BLINK_ON_MS : BLINK_PERIOD_MS - BLINK_ON_MS));
         return events ^ EVT_BLINK;
     }
     if (events & EVT_TIMEOUT) {
@@ -313,7 +312,7 @@ void ble_config_run(settings_t *settings) {
     GATTServApp_RegisterService(attrs, GATT_NUM_ATTRS(attrs), GATT_MAX_ENCRYPT_KEY_SIZE, &service_cbs);
 
     tmos_set_event(task_id, EVT_START);
-    tmos_start_task(task_id, EVT_BLINK, MS1_TO_SYSTEM_TIME(BLINK_MS));
+    tmos_set_event(task_id, EVT_BLINK); /* first flash right away: the buttons can be let go */
     touch();
     loop();
 }
