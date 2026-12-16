@@ -163,6 +163,16 @@
   dialog { border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); color: var(--ink); max-width: 380px; padding: 24px; }
   dialog::backdrop { background: rgba(15,23,32,.35); backdrop-filter: blur(2px); }
   .dlg-row { display: flex; gap: 12px; }
+  .findrow { padding: 0 0 9px 224px; margin-top: -4px; }
+  button.link { height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--steel); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+  button.link:hover:not(:disabled) { background: none; color: var(--ink); }
+  #finder { max-width: 460px; }
+  #finder ol { margin: 0 0 14px; padding-left: 20px; }
+  #finder ol li { margin: 4px 0; }
+  #finder .fmode { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; white-space: nowrap; }
+  #finder .fmode select { flex: 1; min-width: 0; }
+  #finder .fvar { font-weight: 600; margin: 0 0 4px; }
+  #finder .dlg-row { flex-wrap: wrap; margin-top: 12px; }
   .alert { max-width: 720px; margin: 0 auto 16px; border: 1px solid #E9C88A; background: #FFF1D6; border-radius: 14px; padding: 14px 18px; font-size: 15px; }
   [hidden] { display: none !important; }
 
@@ -170,6 +180,7 @@
     .wrap { padding: 0 16px; }
     .stage svg { max-width: 230px; margin: 0 auto; }
     .row { grid-template-columns: 40px 1fr; gap: 6px 12px; }
+    .findrow { padding-left: 52px; }
     .row select { grid-column: 1 / -1; }
     .manual .three { grid-template-columns: 1fr; }
     .panel { padding: 18px; }
@@ -253,6 +264,7 @@
           <div class="row"><span class="ico" data-ico="type"></span><span data-i18n="deviceType"></span><select data-pick="type"></select></div>
           <div class="row"><span class="ico" data-ico="brand"></span><span data-i18n="brand"></span><select data-pick="brand"></select></div>
           <div class="row"><span class="ico" data-ico="model"></span><span data-i18n="model"></span><select data-pick="model"></select></div>
+          <div class="findrow" data-findrow><button type="button" class="link" data-find data-i18n="finderLink">I don't know the model</button></div>
           <div class="row"><span class="ico" data-ico="action"></span><span data-i18n="action"></span><select data-pick="action"></select></div>
         </div>
         <div class="scope" data-scope></div>
@@ -313,6 +325,23 @@
   </div>
 </dialog>
 
+<dialog id="finder">
+  <p><b data-i18n="finderTitle"></b></p>
+  <ol><li data-i18n="finderStep1"></li><li data-i18n="finderStep2"></li></ol>
+  <label class="fmode"><span data-i18n="finderCheckWith"></span> <select id="finderMode"></select></label>
+  <div id="finderRun">
+    <p class="fvar" id="finderVariant"></p>
+    <p class="note" id="finderHint" hidden></p>
+    <div class="dlg-row"><button class="primary" id="finderSend"></button></div>
+    <div id="finderAsk" hidden>
+      <p id="finderQuestion"></p>
+      <div class="dlg-row"><button class="primary" id="finderYes"></button><button id="finderNo"></button></div>
+    </div>
+  </div>
+  <p id="finderResult" hidden></p>
+  <div class="dlg-row"><button id="finderAgain" data-i18n="finderAgain" hidden></button><button id="finderClose" data-i18n="finderBack"></button></div>
+</dialog>
+
 <script type="module">
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
@@ -320,7 +349,7 @@ import {
   parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
-import { DEVICES, findPreset } from './devices.js';
+import { DEVICES, findPreset, finderVariants } from './devices.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -338,8 +367,13 @@ const I = {
   power: '<path d="M12 3.5v8"/><path d="M6.6 6.8a7.5 7.5 0 1 0 10.8 0"/>',
   blank: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8.5 21h7M4 6l16 10"/>',
   custom: '<path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14"/>',
+  freeze: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M10 8.5v5M14 8.5v5M8.5 21h7"/>',
+  volUp: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 12h5M18 9.5v5"/>',
+  volDown: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 12h5"/>',
+  mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>',
+  source: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M7 11h8M12.5 8.5 15 11l-2.5 2.5M8.5 21h7"/>',
 };
-I.powerToggle = I.power;
+I.powerToggle = I.powerOn = I.powerOff = I.power;
 const svgIcon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] ?? I.custom}</svg>`;
 
 let lang = DEFAULT_LANG;
@@ -372,6 +406,7 @@ function applyLang() {
   $('#langBtn').setAttribute('aria-label', tr('language'));
   for (const k of ['a', 'b']) renderPickers(k);
   renderDynamic();
+  if (typeof renderFinder === 'function') renderFinder();
 }
 
 const langSelect = $('#langSelect');
@@ -536,6 +571,7 @@ function renderPickers(k) {
   const note = panelOf(k).querySelector('[data-note]');
   note.textContent = model.note ? tr(model.note) : '';
   note.hidden = !model.note;
+  panelOf(k).querySelector('[data-findrow]').hidden = sel(k, 'type').value !== 'projector';
   renderIcons(k);
 }
 function applyPreset(k) {
@@ -552,9 +588,18 @@ function applyPreset(k) {
   preview();
   scheduleSave(0);
 }
+// the model picked for each button, kept in the browser: many models share one code set (devices.js)
+const MODEL_KEY = (k) => 'ulpanir.model.' + k;
+function rememberModel(k) {
+  const m = { type: sel(k, 'type').value, brand: sel(k, 'brand').value, model: sel(k, 'model').value };
+  try { localStorage.setItem(MODEL_KEY(k), JSON.stringify(m)); } catch (e) { /* storage blocked */ }
+}
+function rememberedModel(k) {
+  try { return JSON.parse(localStorage.getItem(MODEL_KEY(k))); } catch (e) { return null; }
+}
 function syncPickers(s) {
   for (const k of ['a', 'b']) {
-    const p = findPreset(s[k]);
+    const p = findPreset(s[k], rememberedModel(k));
     if (p) { sel(k, 'type').value = p.type; renderPickers(k); sel(k, 'brand').value = p.brand; renderPickers(k);
              sel(k, 'model').value = p.model; renderPickers(k); sel(k, 'action').value = p.action; renderIcons(k); }
     else { renderPickers(k); sel(k, 'action').value = CUSTOM; renderIcons(k); if (s[k].assigned) $('#manual').checked = true; }
@@ -575,6 +620,7 @@ for (const k of ['a', 'b']) {
     if (name === 'model') sel(k, 'action').innerHTML = '';
     renderPickers(k);
     if (name !== 'action') sel(k, 'action').selectedIndex = 0;
+    rememberModel(k);
     applyPreset(k);
   });
 }
@@ -607,7 +653,7 @@ async function save() {
 function setConnected(on) {
   connected = on;
   document.body.classList.toggle('connected', on);
-  if (!on) { clearTimeout(saveTimer); deviceState = null; remote = null; plan = null; }
+  if (!on) { clearTimeout(saveTimer); deviceState = null; remote = null; plan = null; if ($('#finder').open) $('#finder').close(); }
   refreshButtons();
   renderDynamic();
 }
@@ -663,6 +709,109 @@ form.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', 
     status('codeSent', 'ok');
   } catch (e) { status('deviceRejected', 'err', { error: e?.message ?? e }); }
 }));
+
+// ---- “I don't know the model”: the remote sends each variant's code, the teacher says whether the projector reacted.
+// Only toggle codes, each sent once: a second press of the same power code would switch the projector off (10 s lock).
+const FINDER_LOCK_MS = 10_000;
+let F = null;
+function finderCode(v) { // which code this variant is tried with, and how the teacher sees it
+  if (F.mode === 'blank' && v.blank) return { code: v.blank, how: 'blank' };
+  return { code: v.code, how: v.how };
+}
+const FINDER_TEXT = { // question and “yes” per way of checking
+  power: ['finderAskPower', 'finderYesPower'], blank: ['finderAskBlank', 'finderYesBlank'],
+  volUp: ['finderAskVolume', 'finderYesVolume'], mute: ['finderAskMute', 'finderYesMute'],
+};
+function renderFinder() {
+  if (!$('#finder').open || !F) return;
+  setOptions($('#finderMode'), [['power', tr('finderModePower')], ['blank', tr('finderModeBlank')]], F.mode);
+  const done = F.result !== null, v = F.variants[F.i];
+  $('#finderRun').hidden = done;
+  $('#finderResult').hidden = !done;
+  $('#finderAgain').hidden = F.result !== 'notFound';
+  $('#finderClose').textContent = tr(F.result === 'found' ? 'finderDone' : 'finderBack');
+  $('#finderMode').disabled = done || F.sent;
+  if (done) {
+    $('#finderResult').textContent = F.result === 'found'
+      ? tr('finderFound', { name: `${F.found.brandName} ${F.found.names.length > 5 ? tr('finderMore', { list: F.found.names.slice(0, 5).join(', '), n: F.found.names.length - 5 }) : F.found.names.join(', ')}`, a: tr('act' + cap(F.actions.a)), b: tr('act' + cap(F.actions.b)) })
+      : tr('finderNotFound');
+    return;
+  }
+  const { how } = finderCode(v);
+  const shown = v.names.slice(0, 5).join(', ');
+  const models = v.names.length > 5 ? tr('finderMore', { list: shown, n: v.names.length - 5 }) : shown;
+  $('#finderVariant').textContent = tr('finderVariant', { n: F.i + 1, total: F.variants.length, brand: v.brandName, models });
+  const wait = Math.max(0, Math.ceil((F.lockUntil - Date.now()) / 1000));
+  const hint = how === 'volUp' ? tr('finderByVolume') : how === 'mute' ? tr('finderByMute')
+    : F.mode === 'blank' && how !== 'blank' ? tr('finderNoBlank') : '';
+  $('#finderHint').textContent = hint;
+  $('#finderHint').hidden = !hint;
+  $('#finderSend').textContent = !F.sent ? tr('finderSend') : wait ? tr('finderWait', { s: wait }) : tr('finderResend');
+  $('#finderSend').disabled = F.busy || wait > 0;
+  $('#finderAsk').hidden = !F.sent;
+  $('#finderQuestion').textContent = tr(FINDER_TEXT[how][0]);
+  $('#finderYes').textContent = tr(FINDER_TEXT[how][1]);
+  $('#finderNo').textContent = tr(F.i + 1 < F.variants.length ? 'finderNoNext' : 'finderNoLast');
+  $('#finderYes').disabled = $('#finderNo').disabled = F.busy;
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+let finderTimer = null;
+function openFinder(k) {
+  F = { type: sel(k, 'type').value, mode: 'power', i: 0, sent: false, busy: false, lockUntil: 0, result: null, found: null, actions: null };
+  F.variants = finderVariants(F.type);
+  $('#finder').showModal();
+  clearInterval(finderTimer);
+  finderTimer = setInterval(renderFinder, 500);
+  renderFinder();
+}
+async function finderSend() { // the variant's code from the remote, not saved (the `test` characteristic)
+  const s = readForm(), { code } = finderCode(F.variants[F.i]);
+  s.a = { assigned: true, protocol: code.protocol ?? IRP.NEC, address: code.address, command: code.command };
+  if (validate(s)) s.b = defaults().b; // a half-typed manual code on the other button must not block the test
+  F.busy = true; renderFinder();
+  try {
+    await gatt(() => ch.test.writeValueWithResponse(testPayload(0, s)));
+    F.sent = true;
+    F.lockUntil = Date.now() + FINDER_LOCK_MS;
+    emit();
+    return true;
+  } catch (e) { status('deviceRejected', 'err', { error: e?.message ?? e }); return false; }
+  finally { F.busy = false; renderFinder(); }
+}
+function finderApply(v) { // the found models on both buttons: big — power, small — blank screen (or the next useful one)
+  const models = DEVICES[F.type].brands[v.brand].models, model = models[v.models[0]];
+  // only a key every model of the variant has with the same code: the teacher's projector is one of them, unknown which
+  const same = (x) => v.models.every((id) => { const c = models[id].buttons[x], m = model.buttons[x];
+    return c && (c.protocol ?? IRP.NEC) === (m.protocol ?? IRP.NEC) && c.address === m.address && c.command === m.command; });
+  const pick = (...keys) => keys.find((x) => model.buttons[x] && same(x));
+  // big — switch on/off; small — blank screen, else freeze, else switch off (a model with separate on and off keys)
+  const a = pick('power', 'powerToggle', 'powerOn', 'volUp');
+  F.actions = { a, b: pick('blank', 'freeze', 'powerOff', 'mute', 'volDown') ?? a };
+  for (const k of ['a', 'b']) {
+    sel(k, 'type').value = F.type; renderPickers(k);
+    sel(k, 'brand').value = v.brand; sel(k, 'model').innerHTML = ''; renderPickers(k);
+    sel(k, 'model').value = v.models[0]; sel(k, 'action').innerHTML = ''; renderPickers(k);
+    sel(k, 'action').value = F.actions[k];
+    rememberModel(k);
+    applyPreset(k); // saved to the remote right away, as any choice in the lists
+  }
+}
+$('#finderSend').addEventListener('click', finderSend);
+$('#finderYes').addEventListener('click', async () => {
+  const v = F.variants[F.i];
+  const how = finderCode(v).how;
+  if (how === 'blank' || how === 'mute') { F.lockUntil = 0; await finderSend(); } // bring the picture / the sound back
+  F.found = v; finderApply(v); F.result = 'found'; renderFinder();
+});
+$('#finderNo').addEventListener('click', () => {
+  if (F.i + 1 < F.variants.length) { F.i++; F.sent = false; F.lockUntil = 0; } else F.result = 'notFound';
+  renderFinder();
+});
+$('#finderMode').addEventListener('change', () => { F.mode = $('#finderMode').value; renderFinder(); });
+$('#finderAgain').addEventListener('click', () => { Object.assign(F, { i: 0, sent: false, lockUntil: 0, result: null }); renderFinder(); });
+$('#finderClose').addEventListener('click', () => $('#finder').close());
+$('#finder').addEventListener('close', () => { clearInterval(finderTimer); F = null; });
+for (const k of ['a', 'b']) panelOf(k).querySelector('[data-find]').addEventListener('click', () => openFinder(k));
 
 function onTick() {
   const action = session.tick(Date.now());
