@@ -6,7 +6,7 @@
 <title>Дальность Bluetooth — UlpanIR</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Atkinson+Hyperlegible:wght@700&display=swap" rel="stylesheet">
 <style>
   :root { --paper: #EDF0F3; --panel: #FBFCFD; --ink: #0F1720; --steel: #5B6878; --hair: #CDD4DC; --well: #F2F5F8;
     --ir: #F0284A; --ok: #0E8F64; --busy: #B7791F;
@@ -53,6 +53,27 @@
   td.raw { font-family: var(--mono); color: var(--steel); }
   tr.rel td { color: var(--steel); }
   .s0 { color: #1D5FD1; } .s1 { color: #B7491F; }
+  /* «На весь экран»: сигнал пультов цифрами, видно издалека */
+  /* пульты — столбцами рядом, подписи сверху, цифры во всю ширину столбца */
+  #wall { position: fixed; inset: 0; z-index: 10; background: #000; color: #fff; display: grid;
+    grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 6vw; /* зазор: с 30 м «63» и «87» не сливаются в «6387» */
+    cursor: pointer; padding-bottom: 24px; }
+  #wall[hidden] { display: none; }
+  #wall:has(.col + .col) { background: linear-gradient(to right, #000 calc(50% - 4px), #555 0 calc(50% + 4px), #000 0); } /* линия между пультами */
+  #wall .col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh;
+    padding: 0; border-left: 0; overflow: hidden; min-width: 0; }
+  #wall .col:first-child { border-left: 0; }
+  #wall .side { display: flex; gap: 3vw; }
+  #wall .nm { font: 500 clamp(14px, 2.4vh, 26px) var(--body); color: #AEB9C6; }
+  /* Atkinson Hyperlegible — шрифт для плохого зрения: цифры не путаются издалека; запасной — Verdana.
+     Белые на чёрном — самый заметный контраст. Размер подбирает fitWall() под колонку. */
+  #wall .num { font-family: "Atkinson Hyperlegible", Verdana, sans-serif; font-weight: 700; font-size: 100px;
+    line-height: .74; letter-spacing: 0; /* у цифр нет хвостов вниз: строка чуть выше самих цифр */ white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #wall .unit { font: 500 clamp(14px, 2.4vh, 26px) var(--body); color: #AEB9C6; }
+  #wall .col.hit { background: #138A4A; } /* нажатие: вся колонка зелёная — видно с 30 м */
+  #wall .num { color: #fff; }
+  #wall .lk { font: 500 clamp(14px, 2.4vh, 26px) var(--body); color: #AEB9C6; min-height: 1.3em; }
+  #wall .hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: #5B6878; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -83,7 +104,9 @@
 
   <section>
     <h2>3. Связь сейчас</h2>
+    <p><button class="small" id="wallBtn">На весь экран</button></p>
     <div class="cards" id="cards"></div>
+    <div id="wall" hidden title="Клик или Esc — закрыть"></div>
   </section>
 
   <section>
@@ -150,6 +173,57 @@ function renderCards() {
       <div class="last">${s.last ? `Последнее: ${esc(s.last)}` : 'Нажмите кнопку на пульте'}</div>
       <button class="small" data-disc="${esc(s.addr)}">Отключить</button>
     </div>`).join('');
+  renderWall();
+}
+// «На весь экран»: по колонке на пульт — имя, сигнал крупно, последняя кнопка; нажатие подсвечивает цифры
+const hits = [0, 0];
+function renderWall() {
+  const w = $('#wall');
+  if (w.hidden) return;
+  const live = slots.map((s, i) => [s, i]).filter(([s]) => s);
+  w.innerHTML = (live.length ? live.map(([s, i]) => `
+    <div class="col c${i}${Date.now() - hits[i] < 600 ? ' hit' : ''}">
+      <div class="side"><div class="nm">${esc(s.name || 'Пульт ' + (i + 1))}</div><div class="unit">−дБм</div>
+        <div class="lk">${s.last ? esc(s.last.split(',')[0]) : ''}</div></div>
+      <div class="num">${s.rssi == null ? '—' : Math.abs(s.rssi)}</div>
+    </div>`).join('') : '<div class="col"><div class="side"><div class="nm">Пульт не подключён</div></div><div class="num">—</div></div>')
+    + '<div class="hint">Клик или Esc — закрыть</div>';
+  fitWall();
+}
+// Цифры — во весь столбец пульта: размер по месту под подписями. Общий размер — по двум цифрам «88»
+// (сигнал почти всегда двузначный); трёхзначное «100» в своей колонке уменьшается, чтобы влезть.
+function fitWall() {
+  const cols = [...document.querySelectorAll('#wall .col')];
+  if (!cols.length) return;
+  const fit = (c, text) => {
+    const n = c.querySelector('.num'), keep = n.textContent;
+    n.style.fontSize = '100px';
+    n.textContent = text;
+    const r = n.getBoundingClientRect();
+    n.textContent = keep;
+    const side = c.querySelector('.side').getBoundingClientRect(), cs = getComputedStyle(c);
+    const col = cs.flexDirection === 'column'; // подписи сверху, а не сбоку
+    const padW = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const freeW = c.clientWidth - padW - (col ? 0 : side.width + parseFloat(cs.columnGap));
+    const freeH = c.clientHeight - (col ? side.height + parseFloat(cs.rowGap) : 0);
+    return 100 * Math.min((freeW * 0.97) / r.width, (freeH * 0.97) / r.height);
+  };
+  const common = Math.min(...cols.map((c) => fit(c, '88')));
+  for (const c of cols) {
+    const n = c.querySelector('.num');
+    n.style.fontSize = `${Math.floor(n.textContent.length > 2 ? Math.min(common, fit(c, n.textContent)) : common)}px`;
+  }
+}
+addEventListener('resize', fitWall);
+function openWall() {
+  $('#wall').hidden = false;
+  renderWall();
+  document.fonts.load('700 100px "Atkinson Hyperlegible"').then(fitWall, () => {}); // шрифт догрузился — пересчитать размер
+  document.documentElement.requestFullscreen?.().catch(() => {}); // не дали — окно всё равно на всю вкладку
+}
+function closeWall() {
+  $('#wall').hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 function renderLog() {
   const rows = log.filter((r) => !(r.rel && $('#hideRel').checked)).slice(-500).reverse();
@@ -164,7 +238,8 @@ const ready = (on) => { $('#scan').disabled = $('#forget').disabled = !on; };
 
 // ---- события приёмника ----
 function onEvent(e) {
-  if (e.ev === 'hello') { clearTimeout(helloTimer); slots.fill(null); renderCards(); // живые связи придут следом событиями connected status(`Приёмник на связи (прошивка ${e.fw})`, 'ok'); ready(true); $('#port').textContent = 'Приёмник подключён'; }
+  if (e.ev === 'hello') { clearTimeout(helloTimer); slots.fill(null); renderCards(); // живые связи придут следом событиями connected
+    status(`Приёмник на связи (прошивка ${e.fw}).`, 'ok'); ready(true); }
   else if (e.ev === 'found') { found = found.filter((f) => f.addr !== e.addr); found.push(e); renderFound(); }
   else if (e.ev === 'scan_done') {
     $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound();
@@ -181,7 +256,7 @@ function onEvent(e) {
   else if (e.ev === 'rssi') { if (slots[e.slot]) { slots[e.slot].rssi = e.rssi; renderCards(); } }
   else if (e.ev === 'key') {
     const d = decode(e.data), s = slots[e.slot];
-    if (s) { s.rssi = e.rssi; if (!d.rel) s.last = `${d.key}, ${e.rssi} дБм`; }
+    if (s) { s.rssi = e.rssi; if (!d.rel) { s.last = `${d.key}, ${e.rssi} дБм`; hits[e.slot] = Date.now(); renderWall(); setTimeout(renderWall, 650); } }
     log.push({ time: new Date().toLocaleTimeString('ru-RU', { hour12: false }) + '.' + String(Date.now() % 1000).padStart(3, '0'),
       slot: e.slot, who: who(e.slot), key: d.key, rel: d.rel, rssi: e.rssi, mark: $('#mark').value, data: e.data });
     renderCards(); renderLog();
@@ -201,20 +276,37 @@ function portError(e, opening) {
   if (opening) return 'Порт занят другой программой: закройте монитор порта (PlatformIO, Arduino), другую вкладку с этой страницей или скрипт, и нажмите «Подключить приёмник» ещё раз.';
   return 'Приёмник отключился от USB. Вставьте его и нажмите «Подключить приёмник».';
 }
-let helloTimer = 0;
+let helloTimer = 0, reader = null;
+// Кнопка приёмника всегда говорит, что сейчас: подключить / выбор порта в окне браузера / отключить.
+function portButton(state) {
+  const b = $('#port');
+  b.disabled = state === 'choosing';
+  b.classList.toggle('primary', state === 'idle');
+  b.textContent = { idle: 'Подключить приёмник (USB)', choosing: 'Выберите порт в окне браузера…', open: 'Отключить приёмник' }[state];
+}
+async function onPortButton() {
+  if (port) { // подключён или ждёт ответа: отключить
+    status('Отключаю приёмник…');
+    try { await reader?.cancel(); } catch { /* порт уже пропал */ }
+    return;
+  }
+  await openPort();
+}
 async function openPort() {
+  portButton('choosing');
+  status('Над страницей открылось окно браузера: выберите в нём «USB JTAG/serial debug unit» и нажмите «Подключиться».');
+  let p;
   try {
-    port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); // Espressif USB Serial/JTAG
-  } catch (e) { status(portError(e, true), 'err'); return; }
-  try {
-    await port.open({ baudRate: 115200 });
-  } catch (e) { status(portError(e, true), 'err'); return; }
+    p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); // Espressif USB Serial/JTAG
+    await p.open({ baudRate: 115200 });
+  } catch (e) { portButton('idle'); status(portError(e, true), 'err'); return; }
+  port = p;
   writer = port.writable.getWriter();
-  $('#port').disabled = true;
+  portButton('open');
   status('Порт открыт, жду ответа приёмника…');
   send('hello');
-  helloTimer = setTimeout(() => status('Приёмник молчит. Похоже, на ESP32-C6 другая прошивка: прошейте её командой make -C utils/ble-range flash и подключите заново.', 'err'), 3000);
-  const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
+  helloTimer = setTimeout(() => status('Приёмник не отвечает. Нажмите «Отключить приёмник», выньте ESP32-C6 из USB, вставьте снова и подключите. Не помогло — прошейте его: make -C utils/ble-range flash.', 'err'), 3000);
+  reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   try {
     for (;;) {
@@ -228,16 +320,23 @@ async function openPort() {
       }
     }
   } catch (e) { status(portError(e, false), 'err'); }
+  const byButton = $('#portStatus').textContent === 'Отключаю приёмник…';
   clearTimeout(helloTimer);
+  try { reader.releaseLock(); } catch { /* уже отпущен */ }
   try { writer.releaseLock(); await port.close(); } catch { /* порт уже пропал */ }
-  writer = null; port = null;
-  $('#port').disabled = false; $('#port').textContent = 'Подключить приёмник (USB)';
+  writer = null; port = null; reader = null;
+  portButton('idle');
+  if (byButton) status('Приёмник отключён.');
   ready(false); slots.fill(null); renderCards(); renderFound();
 }
 
 // ---- кнопки ----
 if (!('serial' in navigator)) { $('#noSerial').hidden = false; $('#port').disabled = true; }
-$('#port').addEventListener('click', openPort);
+$('#port').addEventListener('click', onPortButton);
+$('#wallBtn').addEventListener('click', openWall);
+$('#wall').addEventListener('click', closeWall);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWall(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('#wall').hidden) closeWall(); });
 $('#scan').addEventListener('click', () => { found = []; $('#devStatus').hidden = true; renderFound(); $('#scan').disabled = true; $('#scan').textContent = 'Ищу…'; send('scan 5'); });
 $('#forget').addEventListener('click', () => send('forget'));
 $('#all').addEventListener('change', renderFound);

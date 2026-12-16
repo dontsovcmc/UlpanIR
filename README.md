@@ -85,6 +85,12 @@ https://dontsovcmc.github.io/UlpanIR/
 
 <img src="hardware/pcb_versions/v0.1_bottom_2026-12-01.png" width="500" alt="Плата v0.1, вид снизу">
 
+## Разработка
+
+- [Тест дальности Bluetooth](utils/ble-range/README.md) — приёмник на ESP32-C6 подключается к двум пультам и показывает
+  сигнал каждого нажатия, в том числе огромными цифрами на весь экран. Прошивка приёмника — в релизе
+  [ble-range-0.1.0](https://github.com/dontsovcmc/UlpanIR/releases/tag/ble-range-0.1.0).
+
 ## Структура
 
 | Путь | Что |
