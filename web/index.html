@@ -439,6 +439,7 @@ import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
   parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, hidKind,
+  errorReason,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset, finderVariants } from './devices.js';
@@ -800,6 +801,8 @@ let latest = null, latestError = 'fwNoRelease', remote = null, plan = null, upda
 const session = new Session(timers);
 let sessionTimer = null, countdownTimer = null;
 const gatt = (fn) => (queue = queue.then(fn, fn));
+// Cause and what to do, in the page language: for {why} in the error texts.
+const why = (e) => ({ why: t(lang, errorReason(e)) });
 
 // Saved by itself: right after a choice in the lists, 0.7 s after typing in manual entry.
 let lastWritten = null, saveTimer = null;
@@ -884,7 +887,7 @@ $('#connect').addEventListener('click', async () => {
   } catch (e) {
     if (e?.name === 'NotFoundError') { status(''); return; } // the list was closed
     if (e?.message?.startsWith('err')) status(e.message, 'err');
-    else status('connectFailed', 'err', { error: e?.message ?? e });
+    else { console.warn('connect', e); status('connectFailed', 'err', why(e)); }
     disconnect();
   }
 });
@@ -900,7 +903,7 @@ form.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', 
     focusKey(button ? 'b' : 'a', false);
     emit();
     status('codeSent', 'ok');
-  } catch (e) { status('deviceRejected', 'err', { error: e?.message ?? e }); }
+  } catch (e) { console.warn('test', e); status('deviceRejected', 'err', why(e)); }
 }));
 
 // ---- “I don't know the model”: the remote sends each variant's code, the teacher says whether the projector reacted.
@@ -967,7 +970,7 @@ async function finderSend() { // the variant's code from the remote, not saved (
     const p = $('#finderPulse'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); // restart on every press
     clearTimeout(p.timer); p.timer = setTimeout(() => p.classList.remove('go'), 1200);
     return true;
-  } catch (e) { status('deviceRejected', 'err', { error: e?.message ?? e }); return false; }
+  } catch (e) { console.warn('finder', e); status('deviceRejected', 'err', why(e)); return false; }
   finally { F.busy = false; renderFinder(); }
 }
 function finderApply(v) { // the found models on both buttons: big — power, small — blank screen (or the next useful one)
@@ -1125,7 +1128,8 @@ $('#fwUpdate').addEventListener('click', async () => {
     updated = true;
     fwMsg('fwDone', 'ok', { version });
   } catch (e) {
-    fwMsg('fwFailed', 'err', { error: e?.message ?? e });
+    console.warn('ota', e);
+    fwMsg('fwFailed', 'err', why(e));
   } finally {
     updating = false;
     bar.hidden = true;

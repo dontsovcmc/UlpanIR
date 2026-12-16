@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
   Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN, MODE, KEYS, KEY_LIST, hidKind,
-  OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes,
+  OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes, errorReason,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 import { DEVICES, findPreset, finderVariants, byName } from '../devices.js';
@@ -153,7 +153,8 @@ test('i18n: every language has every key with the same placeholders', () => {
 });
 
 test('i18n: placeholders, fallback to English', () => {
-  assert.equal(t('en', 'connectFailed', { error: 'timeout' }), 'Could not connect: timeout');
+  assert.equal(t('en', 'connectFailed', { why: t('en', 'whyTimeout') }),
+    'Could not connect. The remote did not answer in time: bring it closer and try again. The light on the remote must blink: hold both buttons for 4 seconds and press «Connect».');
   assert.equal(t('ru', 'errHex', { button: t('ru', 'buttonA') }).startsWith('Большая кнопка:'), true);
   assert.equal(t('de', 'connect'), 'Connect');
   assert.equal(t('en', 'noSuchKey'), 'noSuchKey');
@@ -412,4 +413,32 @@ test('sha256Hex: known vector, and a changed byte is caught', async () => {
   const img = new Uint8Array(5000).fill(7), want = await sha256Hex(img);
   img[4000] ^= 1;
   assert.notEqual(await sha256Hex(img), want); // the page compares and sends nothing on a mismatch
+});
+
+test('errorReason: browser and Bluetooth errors → a text for people in both languages', () => {
+  const err = (name, message) => Object.assign(new Error(message), { name });
+  const cases = [
+    [err('NetworkError', "Failed to execute 'writeValueWithResponse' on 'BluetoothRemoteGATTCharacteristic': GATT Server is disconnected. Cannot perform GATT operations. (Re)connect first with `device.gatt.connect`."), 'whyLost'],
+    [err('NetworkError', 'Connection attempt failed.'), 'whyLost'],
+    [err('Error', 'GATT Server is disconnected.'), 'whyLost'],
+    [err('NotFoundError', 'Bluetooth adapter not available.'), 'whyNoAdapter'],
+    [err('NotFoundError', "No Services matching UUID 0000ffe0 found in Device."), 'whyNotRemote'],
+    [err('SecurityError', 'Origin is not allowed to access the service.'), 'whyDenied'],
+    [err('NotAllowedError', 'Must be handling a user gesture to show a permission request.'), 'whyDenied'],
+    [err('NetworkError', 'GATT operation already in progress.'), 'whyLost'],
+    [err('InvalidStateError', 'GATT operation already in progress.'), 'whyBusy'],
+    [err('NotSupportedError', 'GATT operation failed for unknown reason.'), 'whyRefused'],
+    [err('TypeError', 'Failed to fetch'), 'whyDownload'],
+    [new Error('HTTP 404'), 'whyDownload'],
+    [err('TimeoutError', 'Timed out'), 'whyTimeout'],
+    ['something', 'whyUnknown'],
+    [undefined, 'whyUnknown'],
+  ];
+  for (const [e, key] of cases) {
+    assert.equal(errorReason(e), key, String(e?.message ?? e));
+    for (const l of Object.keys(LANGS)) assert.ok(STRINGS[l][key], `${l}.${key}`);
+  }
+  // the technical text never reaches the page
+  for (const l of Object.keys(LANGS)) for (const k of ['connectFailed', 'deviceRejected', 'fwFailed'])
+    assert.ok(STRINGS[l][k].includes('{why}') && !STRINGS[l][k].includes('{error}'), `${l}.${k}`);
 });
