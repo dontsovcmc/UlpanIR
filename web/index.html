@@ -36,16 +36,15 @@
   .r-bevel { fill: none; stroke: var(--hair); stroke-width: 1.2; }
   .r-slot { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
   .r-axis { stroke: var(--steel); stroke-width: 1; stroke-dasharray: 14 4 2 4; opacity: .45; fill: none; }
-  .r-btn { cursor: pointer; }
-  .r-btn:focus-visible { outline: none; }
   .r-btn .ring { fill: none; stroke: var(--hair); stroke-width: 1.2; transition: stroke .2s; }
   .r-btn .key { fill: var(--well); stroke: var(--ink); stroke-width: 2; transform-box: fill-box; transform-origin: center; }
   /* a press on the remote itself (config mode): the key goes down, a ring runs out */
   .r-btn.hit .key { animation: hit .45s ease-out; }
   .r-btn.hit .pulse { animation: press .7s ease-out; }
   @keyframes hit { 30% { transform: scale(.9); fill: rgba(var(--ir-rgb), .3); } 100% { transform: scale(1); } }
-  .r-btn.on .ring, .r-btn:focus-visible .ring { stroke: var(--ir); stroke-width: 2; }
-  body:not(.live) .r-btn.on .ring { stroke: var(--hair); stroke-width: 1.2; }
+  /* a button that does something: an IR code, or a key in Bluetooth mode (preview()) */
+  .r-btn.on .ring { stroke: var(--ir); stroke-width: 2; }
+  body:not(.live) .r-btn .ring { stroke: var(--hair); stroke-width: 1.2; }
   /* before connecting: both keys pulse, they are what the teacher presses first */
   .pulse { fill: none; stroke: var(--ir); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
   body:not(.live) .pulse { animation: press 1.6s ease-out infinite; }
@@ -97,9 +96,7 @@
   body.browsing:not(.connected) .preview-bar { display: flex; }
   .preview-bar button.link { margin-left: auto; }
 
-  .panel { border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 20px 24px 24px; min-width: 0; margin: 0; transition: border-color .2s, box-shadow .2s; }
-  .panel.on { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(var(--ir-rgb),.12); }
-  body:not(.live) .panel.on { border-color: var(--hair); box-shadow: none; }
+  .panel { border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 20px 24px 24px; min-width: 0; margin: 0; }
   .panel legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; display: flex; align-items: center; gap: 14px; }
   .panel > :not(legend) { clear: both; }
   .glyph { width: 30px; height: 38px; flex: none; }
@@ -286,7 +283,7 @@
           <path class="ray" d="M412 32 q38 -28 76 0"/>
         </g>
 
-        <g class="r-btn" data-key="a" tabindex="0" role="button" data-i18n-label="buttonA">
+        <g class="r-btn" data-key="a">
           <line class="r-axis" x1="300" y1="200" x2="600" y2="200"/>
           <circle class="ring" cx="450" cy="200" r="76"/>
           <circle class="key" cx="450" cy="200" r="61"/>
@@ -296,7 +293,7 @@
             <text class="co-t" x="652" y="200" dominant-baseline="central" data-co-title="a"></text>
           </g>
         </g>
-        <g class="r-btn" data-key="b" tabindex="0" role="button" data-i18n-label="buttonB">
+        <g class="r-btn" data-key="b">
           <line class="r-axis" x1="300" y1="318" x2="600" y2="318"/>
           <circle class="ring" cx="450" cy="318" r="51"/>
           <circle class="key" cx="450" cy="318" r="39"/>
@@ -445,7 +442,7 @@
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
-  parseLatest, updatePlan, sha256Hex, withTimeout, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, keysFor, hidKind,
+  parseLatest, updatePlan, sha256Hex, withTimeout, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEYS, KEY_LIST, keyInfo, keysFor, hidKind,
   errorReason,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
@@ -655,6 +652,9 @@ function preview() {
     scope(f.querySelector('[data-scope]'), c, ok);
     // the drawing says what the button does, and nothing before the remote is connected
     const act = sel(k, 'action');
+    // the drawing is a picture, not a control: it marks the buttons that do something — an IR code, or a key in
+    // Bluetooth mode (owner, 16.12.2026)
+    $(`.r-btn[data-key=${k}]`).classList.toggle('on', s.mode === MODE.BLE ? c.key !== KEYS.NONE : c.assigned);
     $(`[data-co-title=${k}]`).textContent = !live() ? '' : s.mode === MODE.BLE ? keyName(c.key, true)
       : !c.assigned ? tr('notAssignedPreview') : act.options[act.selectedIndex]?.text ?? '';
   }
@@ -675,23 +675,12 @@ form.addEventListener('input', (e) => {
   else if (!e.target.dataset.pick) scheduleSave(700);
 });
 
-function focusKey(k, scroll) {
-  document.querySelectorAll('.r-btn').forEach((g) => g.classList.toggle('on', g.dataset.key === k));
-  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.btn === k));
-  if (scroll && live()) panelOf(k).scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-document.querySelectorAll('.r-btn').forEach((g) => {
-  g.addEventListener('click', () => focusKey(g.dataset.key, true));
-  g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusKey(g.dataset.key, true); } });
-});
-form.querySelectorAll('.panel').forEach((p) => p.addEventListener('focusin', () => focusKey(p.dataset.btn, false)));
 function emit() { const r = $('#remote'); r.classList.remove('emit'); void r.getBoundingClientRect(); r.classList.add('emit'); }
 // The teacher pressed a button on the remote (config mode): the drawing presses it too; IR mode with a code — rays,
 // as the remote sends that code (Bluetooth mode: the remote only flashes).
 function onRemotePress(b) {
   if (!connected) return;
   const k = b ? 'b' : 'a', s = readForm(), g = document.querySelector(`.r-btn[data-key=${k}]`);
-  focusKey(k, false);
   g.classList.remove('hit'); void g.getBoundingClientRect(); g.classList.add('hit');
   if (s.mode !== MODE.BLE && s[k].assigned) emit();
 }
@@ -923,7 +912,6 @@ form.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', 
   if (!s[button ? 'b' : 'a'].assigned) { status('notAssigned', 'err'); return; }
   try {
     await gatt(() => ch.test.writeValueWithResponse(testPayload(button, s)));
-    focusKey(button ? 'b' : 'a', false);
     emit();
     status('codeSent', 'ok');
   } catch (e) { console.warn('test', e); status('deviceRejected', 'err', why(e)); }
@@ -1205,7 +1193,6 @@ for (const k of ['a', 'b']) { renderPickers(k); sel(k, 'action').value = DEFAULT
 showManual();
 setConnected(false);
 applyLang();
-focusKey('a', false);
 
 loadLatest();
 </script>
