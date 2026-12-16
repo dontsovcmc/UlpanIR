@@ -25,13 +25,23 @@ const OFF_A = 4, OFF_B = OFF_A + BUTTON_LEN; // after version, mode, key A, key 
 export const MODE = { IR: 0, BLE: 1 };
 
 /** Keys of the Bluetooth mode: the same numbers and reports as firmware/src/hid_keys.c. name: i18n.js key suffix. */
-export const KEYS = { NEXT: 0, PREV: 1, SHUTTER: 2 };
+export const KEYS = { NEXT: 0, PREV: 1, SHUTTER: 2, PAGE_UP: 3, PAGE_DOWN: 4, VIDEO: 5, ENTER: 6, NONE: 7 };
+// minFw: older firmware refuses the key ("unknown key"), the page does not offer it to such a remote
 export const KEY_LIST = [
   { id: KEYS.NEXT, name: 'Next', report: 'keyboard' },    // right arrow
   { id: KEYS.PREV, name: 'Prev', report: 'keyboard' },    // left arrow
   { id: KEYS.SHUTTER, name: 'Shutter', report: 'consumer' }, // volume up: phone cameras shoot
+  { id: KEYS.PAGE_UP, name: 'PageUp', report: 'keyboard', minFw: '0.7.0' },
+  { id: KEYS.PAGE_DOWN, name: 'PageDown', report: 'keyboard', minFw: '0.7.0' },
+  // volume down held while the button is down: the iPhone camera records video, stops on release
+  { id: KEYS.VIDEO, name: 'Video', report: 'consumer', minFw: '0.7.0' },
+  { id: KEYS.ENTER, name: 'Enter', report: 'keyboard', minFw: '0.7.0' },
+  { id: KEYS.NONE, name: 'None', report: 'none', minFw: '0.7.0' }, // the button sends nothing
 ];
 export const keyInfo = (id) => KEY_LIST.find((k) => k.id === id) ?? null;
+/** The keys a remote with this firmware takes; all of them without a remote (the preview). */
+export const keysFor = (firmware) =>
+  KEY_LIST.filter((k) => !firmware || !k.minFw || compareVersions(firmware, k.minFw) >= 0);
 
 /** What the remote presents itself as: 'keyboard' with any arrow, 'remote' with shutters only (hid_kind in the
  * firmware). A change of it makes the remote forget its pairing (docs/ble_protocol.md). */
