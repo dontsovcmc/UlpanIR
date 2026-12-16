@@ -773,8 +773,10 @@ function showManual() {
 }
 $('#manual').addEventListener('change', showManual);
 for (const k of ['a', 'b']) {
-  panelOf(k).querySelector('.rows').addEventListener('change', (e) => {
+  // the whole panel, not its first `.rows`: that is the Bluetooth row, the lists live in `.rows.ir-only`
+  panelOf(k).addEventListener('change', (e) => {
     const name = e.target.dataset.pick;
+    if (!name) return; // other fields: the form's input handler
     if (name === 'type') { sel(k, 'brand').innerHTML = ''; sel(k, 'model').innerHTML = ''; sel(k, 'action').innerHTML = ''; }
     if (name === 'brand') { sel(k, 'model').innerHTML = ''; sel(k, 'action').innerHTML = ''; }
     if (name === 'model') sel(k, 'action').innerHTML = '';
