@@ -1058,7 +1058,7 @@ function onTick() {
   const action = session.tick(Date.now());
   if (action === 'ping') gatt(() => ch.ping.writeValueWithoutResponse(Uint8Array.of(PING.KEEP))).catch(() => {});
   if (action === 'warn') showWarning();
-  if (action === 'disconnect') { hideWarning(); disconnect(); status('disconnectedNoAnswer', 'err'); }
+  if (action === 'disconnect') { hideWarning(); disconnect({ off: true }); status('disconnectedNoAnswer', 'err'); }
 }
 function showWarning() {
   countdown = Math.round(timers.answerMs / 1000);
@@ -1069,21 +1069,23 @@ function showWarning() {
 }
 function hideWarning() { clearInterval(countdownTimer); if ($('#longSession').open) $('#longSession').close(); }
 $('#continue').addEventListener('click', () => { session.continue(Date.now()); hideWarning(); });
-$('#stop').addEventListener('click', () => { hideWarning(); disconnect(); status(''); });
+$('#stop').addEventListener('click', () => { hideWarning(); disconnect({ off: true }); status(''); });
 $('#longSession').addEventListener('cancel', (e) => e.preventDefault());
-$('#disconnect').addEventListener('click', () => { disconnect(); status(''); });
+$('#disconnect').addEventListener('click', () => { disconnect({ off: true }); status(''); });
 
-// The remote is asked to end its config mode first (it stops blinking and switches off), then the link is closed;
-// no answer within 1.5 s (link already gone, update in progress) -> closed anyway.
-function disconnect() {
+// off: the teacher ended the session ("Disconnect", the long-session window) — the remote is asked to end its config
+// mode first (it stops blinking and switches off), then the link is closed; no answer within 1.5 s -> closed anyway.
+// Without off (a failed connect, a failed update) the remote stays in config mode and keeps blinking for 60 s,
+// so "Connect" can simply be pressed again (connectFailed, fwFailed say so).
+function disconnect({ off = false } = {}) {
   updated = false;
   session.stop();
   clearInterval(sessionTimer);
   setConnected(false); // first: the disconnect event must not look like a lost remote
   const d = device, ping = ch.ping;
   if (!d?.gatt?.connected) return;
-  const off = ping ? gatt(() => ping.writeValueWithResponse(Uint8Array.of(PING.OFF))) : Promise.resolve();
-  Promise.race([off, new Promise((r) => setTimeout(r, 1500))]).catch(() => {})
+  const asked = off && ping ? gatt(() => ping.writeValueWithResponse(Uint8Array.of(PING.OFF))) : Promise.resolve();
+  Promise.race([asked, new Promise((r) => setTimeout(r, 1500))]).catch(() => {})
     .finally(() => { if (d.gatt.connected) d.gatt.disconnect(); });
 }
 function onDisconnected() {

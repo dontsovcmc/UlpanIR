@@ -172,7 +172,7 @@ test('i18n: every language has every key with the same placeholders', () => {
 
 test('i18n: placeholders, fallback to English', () => {
   assert.equal(t('en', 'connectFailed', { why: t('en', 'whyTimeout') }),
-    'Could not connect. The remote did not answer in time: bring it closer and try again. The light on the remote must blink: hold both buttons for 4 seconds and press «Connect».');
+    'Could not connect. The remote did not answer in time: bring it closer and try again. If the light on the remote blinks, press «Connect» again. If it does not, hold both buttons for 4 seconds until it blinks, then press «Connect».');
   assert.equal(t('ru', 'errHex', { button: t('ru', 'buttonA') }).startsWith('Большая кнопка:'), true);
   assert.equal(t('de', 'connect'), 'Connect');
   assert.equal(t('en', 'noSuchKey'), 'noSuchKey');
