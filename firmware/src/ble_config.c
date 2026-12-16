@@ -1,12 +1,16 @@
 /* BLE configuration mode (add-remote-config): GATT service of docs/ble_protocol.md on the WCH BLE stack.
  * Also the firmware update into the inactive slot (add-web-fw-update, characteristic `ota`, src/ota.h).
- * Entered from main when both buttons are held 4 s; never returns: on 60 s without commands the remote
- * switches off (our board: power latch released) or resets (dev board: advertising stops, radio off). */
+ * Entered from main when both buttons are held 4 s; never returns: on 60 s without commands, on both buttons held
+ * 4 s again, the remote switches off (our board: power latch released) or resets (dev board: radio off).
+ * Buttons work as in the normal mode meanwhile (config_buttons.h); each press is notified to the page (`button`). */
 #include "ble_config.h"
 #include "battery.h"
 #include "HAL.h"
 #include "board.h"
+#include "bond_store.h"
 #include "config.h"
+#include "config_buttons.h"
+#include "ir_out.h"
 #include "ir_tx.h"
 #include "log.h"
 #include "ir_encode.h"
@@ -20,6 +24,7 @@
 #define EVT_TIMEOUT 0x0004
 #define EVT_RESTART 0x0008
 #define EVT_OFF     0x0010
+#define EVT_BUTTONS 0x0020
 
 #define TIMEOUT_MS  60000
 #define ERR_REJECTED 0x80 /* the only error the page gets; the reason is in the log */
@@ -27,6 +32,7 @@
 #define BLINK_PERIOD_MS 2000 /* ... once every 2 s (owner, 16.12.2026; was 250/250 ms) */
 #define ADV_INTERVAL 160 /* 100 ms in 0.625 ms units */
 #define RESTART_MS  300 /* after the accepted `end`: let the write response go out first */
+#define BUTTONS_MS  2   /* button poll; repeat periods are 45 ms and longer */
 
 __attribute__((aligned(4))) uint32_t MEM_BUF[BLE_MEMHEAP_SIZE / 4]; /* BLE stack heap, used by HAL/MCU.c */
 
@@ -35,6 +41,8 @@ static settings_t *work;
 static uint16_t battery_mv;
 static bool led_on;
 static ir_frame_t test_frame;
+static cfg_buttons_t buttons;
+static uint16_t conn_handle = GAP_CONNHANDLE_INIT;
 
 /* ---- firmware update: code flash of the inactive slot through the SDK (libISP592) ---- */
 static int fl_erase(uint32_t addr, uint32_t len) { return FLASH_ROM_ERASE(addr, len) != 0; }
@@ -43,11 +51,11 @@ static int fl_write(uint32_t addr, const uint32_t *buf, uint32_t len) {
 }
 static void fl_read(uint32_t addr, void *buf, uint32_t len) { FLASH_ROM_READ(addr, buf, len); }
 static const ota_flash_t flash_ops = {fl_erase, fl_write, fl_read};
-static ota_t ota; /* static: about 400 bytes, the stack is 512 */
+static ota_t ota; /* static: about 400 bytes, the stack is 1 KB */
 
 /* ---- GATT service ---- */
 static uint8_t uuid_service[ATT_UUID_SIZE], uuid_config[ATT_UUID_SIZE], uuid_status[ATT_UUID_SIZE],
-    uuid_ping[ATT_UUID_SIZE], uuid_test[ATT_UUID_SIZE], uuid_ota[ATT_UUID_SIZE];
+    uuid_ping[ATT_UUID_SIZE], uuid_test[ATT_UUID_SIZE], uuid_ota[ATT_UUID_SIZE], uuid_button[ATT_UUID_SIZE];
 static gattAttrType_t service_type = {ATT_UUID_SIZE, uuid_service};
 
 static uint8_t props_config = GATT_PROP_READ | GATT_PROP_WRITE;
@@ -55,6 +63,8 @@ static uint8_t props_status = GATT_PROP_READ;
 static uint8_t props_ping = GATT_PROP_WRITE | GATT_PROP_WRITE_NO_RSP;
 static uint8_t props_test = GATT_PROP_WRITE;
 static uint8_t props_ota = GATT_PROP_WRITE;
+static uint8_t props_button = GATT_PROP_NOTIFY;
+static gattCharCfg_t button_cccd[GATT_MAX_NUM_CONN];
 static uint8_t value_dummy[1]; /* values are produced in the callbacks */
 
 static gattAttribute_t attrs[] = {
@@ -69,7 +79,20 @@ static gattAttribute_t attrs[] = {
     {{ATT_UUID_SIZE, uuid_test}, GATT_PERMIT_WRITE, 0, value_dummy},
     {{ATT_BT_UUID_SIZE, characterUUID}, GATT_PERMIT_READ, 0, &props_ota},
     {{ATT_UUID_SIZE, uuid_ota}, GATT_PERMIT_WRITE, 0, value_dummy},
+    {{ATT_BT_UUID_SIZE, characterUUID}, GATT_PERMIT_READ, 0, &props_button},
+    {{ATT_UUID_SIZE, uuid_button}, 0, 0, value_dummy},
+    {{ATT_BT_UUID_SIZE, clientCharCfgUUID}, GATT_PERMIT_READ | GATT_PERMIT_WRITE, 0, (uint8_t *)button_cccd},
 };
+#define IDX_BUTTON 12 /* value of `button` in attrs[] */
+
+/* The saved keys changed the device kind of the Bluetooth mode: the host's bond (with the old report map) is erased,
+ * the next press pairs anew (design.md decision 5). Before the write response. */
+static void forget_bond(void) {
+    if (bond_store_erase())
+        LOG("ble: device kind changed, Bluetooth bond erased");
+    else
+        LOG("ble: device kind changed, but the bond erase FAILED (flash)");
+}
 
 static bool is_uuid(const gattAttribute_t *a, const uint8_t *u) {
     return a->type.len == ATT_UUID_SIZE && tmos_memcmp(a->type.uuid, u, ATT_UUID_SIZE);
@@ -103,9 +126,10 @@ static bStatus_t read_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint16
 
 static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint16_t len, uint16_t offset,
                           uint8_t method) {
-    (void)conn;
     (void)method;
     touch();
+    if (a->type.len == ATT_BT_UUID_SIZE && BUILD_UINT16(a->type.uuid[0], a->type.uuid[1]) == GATT_CLIENT_CHAR_CFG_UUID)
+        return GATTServApp_ProcessCCCWriteReq(conn, a, val, len, offset, GATT_CLIENT_CFG_NOTIFY); /* `button` on/off */
     if (offset > 0) return ATT_ERR_ATTR_NOT_LONG;
     if (is_uuid(a, uuid_ping)) {
         if (proto_ping_off(val, len)) { /* the page's "Disconnect": after the write response, like `end` */
@@ -117,7 +141,7 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
         return SUCCESS;
     }
     if (is_uuid(a, uuid_config)) {
-        const char *err = proto_config_write(val, len, work, settings_save);
+        const char *err = proto_config_write(val, len, work, settings_save, forget_bond);
         if (err) {
             LOG("ble: config rejected (%u bytes): %s", len, err);
             return ERR_REJECTED;
@@ -165,6 +189,19 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
 
 static gattServiceCBs_t service_cbs = {read_cb, write_cb, NULL};
 
+/* A press on the remote: tell the page which button (if it turned the notifications on). */
+static void notify_press(button_t b) {
+    if (conn_handle == GAP_CONNHANDLE_INIT || !(GATTServApp_ReadCharCfg(conn_handle, button_cccd) & GATT_CLIENT_CFG_NOTIFY))
+        return;
+    attHandleValueNoti_t noti;
+    noti.pValue = GATT_bm_alloc(conn_handle, ATT_HANDLE_VALUE_NOTI, 1, NULL, 0);
+    if (!noti.pValue) return;
+    noti.handle = attrs[IDX_BUTTON].handle;
+    noti.len = 1;
+    noti.pValue[0] = b == BTN_B ? 1 : 0;
+    if (GATT_Notification(conn_handle, &noti, FALSE) != SUCCESS) GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+}
+
 /* ---- advertising ---- */
 static uint8_t adv_data[3 + 2 + ATT_UUID_SIZE];
 static uint8_t scan_rsp[2 + PROTO_NAME_LEN];
@@ -193,14 +230,30 @@ static void build_adv(void) {
 
 static void set_advertising(uint8_t on) { GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(on), &on); }
 
+/* Static random address from the MAC (design.md decision 8): a laptop bonded in the Bluetooth mode knows the public
+ * address and would connect to it by itself, taking the only connection from the page. Top two bits 11, one byte
+ * inverted, so it differs from the public address. */
+static void use_static_address(void) {
+    uint8_t addr[6];
+    GetMACAddress(addr);
+    addr[0] ^= 0xFF;
+    addr[5] |= 0xC0;
+    GAP_ConfigDeviceAddr(ADDRTYPE_STATIC, addr);
+}
+
 static void state_cb(gapRole_States_t state, gapRoleEvent_t *ev) {
-    (void)ev;
     uint8_t s = state & GAPROLE_STATE_ADV_MASK;
+    if (s == GAPROLE_STARTED) use_static_address();
     if (s == GAPROLE_ADVERTISING) LOG("ble: advertising");
-    if (s == GAPROLE_CONNECTED) LOG("ble: connected");
+    if (s == GAPROLE_CONNECTED && ev->gap.opcode == GAP_LINK_ESTABLISHED_EVENT) {
+        conn_handle = ev->linkCmpl.connectionHandle;
+        LOG("ble: connected");
+    }
     /* after a disconnect, advertise again until the timeout switches the remote off */
     if (s == GAPROLE_WAITING) {
         LOG("ble: disconnected");
+        conn_handle = GAP_CONNHANDLE_INIT;
+        GATTServApp_InitCharCfg(INVALID_CONNHANDLE, button_cccd);
         set_advertising(TRUE);
     }
 }
@@ -236,6 +289,23 @@ static tmosEvents process_event(tmosTaskID id, tmosEvents events) {
         if (!ir_tx_busy()) led_set(led_on); /* during a test frame the LED shows the frame */
         tmos_start_task(task_id, EVT_BLINK, MS1_TO_SYSTEM_TIME(led_on ? BLINK_ON_MS : BLINK_PERIOD_MS - BLINK_ON_MS));
         return events ^ EVT_BLINK;
+    }
+    if (events & EVT_BUTTONS) {
+        uint32_t now = TMOS_GetSystemClock() * 5 / 8; /* 0.625 ms ticks -> ms */
+        cfg_event_t ev = cfg_buttons_tick(&buttons, work, now, btn_a_down(), btn_b_down());
+        if (ev.off) {
+            LOG("config mode: both buttons %u ms, switching off", CONFIG_HOLD_MS);
+            switch_off();
+        }
+        if (ev.stop) ir_tx_stop(); /* both buttons: no IR at all */
+        if (ev.press != BTN_NONE) {
+            LOG("config mode: button %c", ev.press == BTN_A ? 'A' : 'B');
+            touch(); /* the teacher is here: the 60 s countdown starts again */
+            notify_press(ev.press);
+        }
+        if (ev.out.kind != OUT_NONE && !ir_tx_busy()) ir_out_send(&ev.out);
+        tmos_start_task(task_id, EVT_BUTTONS, MS1_TO_SYSTEM_TIME(BUTTONS_MS));
+        return events ^ EVT_BUTTONS;
     }
     if (events & EVT_TIMEOUT) {
         LOG("config mode: %u s without commands, switching off", TIMEOUT_MS / 1000);
@@ -286,6 +356,9 @@ void ble_config_run(settings_t *settings) {
     proto_uuid(PROTO_UUID_PING, uuid_ping);
     proto_uuid(PROTO_UUID_TEST, uuid_test);
     proto_uuid(PROTO_UUID_OTA, uuid_ota);
+    proto_uuid(PROTO_UUID_BUTTON, uuid_button);
+    GATTServApp_InitCharCfg(INVALID_CONNHANDLE, button_cccd);
+    cfg_buttons_init(&buttons, DEBOUNCE_MS, CONFIG_HOLD_MS);
     ota_init(&ota, &flash_ops, slot_running());
     build_adv();
 
@@ -313,6 +386,7 @@ void ble_config_run(settings_t *settings) {
 
     tmos_set_event(task_id, EVT_START);
     tmos_set_event(task_id, EVT_BLINK); /* first flash right away: the buttons can be let go */
+    tmos_start_task(task_id, EVT_BUTTONS, MS1_TO_SYSTEM_TIME(BUTTONS_MS));
     touch();
     loop();
 }

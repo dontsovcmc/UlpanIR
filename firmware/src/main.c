@@ -1,55 +1,21 @@
-/* UlpanIR: button A/B -> IR frame of the button's protocol, repeated while held as the protocol does; codes from DataFlash settings;
- * both buttons 4 s -> BLE configuration mode. Button released and frame done -> power latch released
- * (low battery: the indicator fades out first). */
+/* UlpanIR. Mode "IR remote": button A/B -> IR frame of the button's protocol, repeated while held as the protocol does;
+ * codes from DataFlash settings; button released and frame done -> power latch released (low battery: the indicator
+ * fades out first). Mode "Bluetooth": keys to a laptop or phone (ble_hid.c). Both buttons 4 s -> BLE configuration
+ * mode, in both modes. */
 #include "battery.h"
 #include "ble_config.h"
+#include "ble_hid.h"
 #include "board.h"
 #include "config.h"
 #include "dispatch.h"
+#include "ir_out.h"
 #include "ir_tx.h"
 #include "log.h"
 #include "ir_encode.h"
 #include "power.h"
 #include "remote.h"
 #include "settings_store.h"
-#include "toggle_store.h"
 #include "slot_store.h"
-
-static ir_frame_t frame;
-static bool toggle; /* RC5/RC6 toggle bit of the current press */
-
-/* Button without a code: the indicator goes «blink-blink» — 80 ms on, 120 ms off, 80 ms on — and no IR.
- * Built as an LED-only frame of 25 + 30 + 25 ms (a duration must fit 16 bits of half-microseconds), sent twice
- * with a 200 ms period; the LED stays on for the whole frame. */
-#define NOCODE_FLASH_HALF_US 50000u /* 25 ms */
-#define NOCODE_PERIOD_MS     200
-static void flash_no_code(void) {
-    ir_frame_begin(&frame, IR_CARRIER_HZ);
-    ir_frame_add(&frame, true, NOCODE_FLASH_HALF_US);
-    ir_frame_add(&frame, false, 60000u); /* 30 ms, still lit: the LED follows the frame, not its marks */
-    ir_frame_add(&frame, true, NOCODE_FLASH_HALF_US);
-    ir_frame_end(&frame);
-    ir_tx_start_repeated(&frame, false, 2, NOCODE_PERIOD_MS);
-}
-
-static void send(const out_t *o) {
-    int err;
-    if (o->kind == OUT_UNASSIGNED) {
-        flash_no_code();
-        return;
-    } else if (o->kind == OUT_REPEAT) {
-        err = ir_encode_repeat(&o->code, &frame);
-    } else {
-        if (o->new_press && ir_protocol(o->code.protocol)->hold == HOLD_TOGGLE) toggle = toggle_next();
-        err = ir_encode(&o->code, toggle, &frame);
-    }
-    if (err) {
-        LOG("frame not built: %s 0x%lX/0x%X", ir_protocol(o->code.protocol)->name, (unsigned long)o->code.address,
-            o->code.command);
-        return;
-    }
-    ir_tx_start(&frame, true);
-}
 
 /* Low battery after release: the indicator fades out over total_ms (software PWM, 2 ms period).
  * Returns false if a button is pressed meanwhile; *spent_ms gets the time taken. */
@@ -75,6 +41,9 @@ static bool fade_out(uint32_t total_ms, uint32_t *spent_ms) {
 
 int main(void) {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
+    /* the Bluetooth session restarts the chip to enter the config mode (design.md decision 9) */
+    bool to_config = SYS_GetLastResetSta() == RST_STATUS_SW && R8_GLOB_RESET_KEEP == HID_RESET_TO_CONFIG;
+    R8_GLOB_RESET_KEEP = 0;
     board_init();
     log_init();
     ir_tx_init();
@@ -86,6 +55,17 @@ int main(void) {
      * decision 3). Writes DataFlash only on the first start after an update or after flashing by cable. */
     slot_confirm_running();
     log_settings(stored ? "settings" : "settings (flash empty or damaged)", &settings);
+
+    if (to_config) {
+        LOG("restart from the Bluetooth session -> config mode");
+        ble_config_run(&settings); /* does not return */
+    }
+    if (settings.mode == MODE_BLE) {
+#if !HAS_HOLD
+        while (!btn_a_down() && !btn_b_down()) mDelaymS(1); /* dev board: powered without a press, wait for one */
+#endif
+        ble_hid_run(&settings); /* does not return */
+    }
 
     remote_cfg_t cfg = {.debounce_ms = DEBOUNCE_MS, .config_hold_ms = CONFIG_HOLD_MS};
     dispatch_remote_cfg(&settings, &cfg);
@@ -119,7 +99,7 @@ int main(void) {
             else
                 LOG("%lu ms: %c %s frame 0x%lX/0x%X", now, a.button == BTN_A ? 'A' : 'B', ir_protocol(o.code.protocol)->name,
                     (unsigned long)o.code.address, o.code.command);
-            send(&o);
+            ir_out_send(&o);
         } else if (o.kind != OUT_NONE) {
             LOG("%lu ms: frame skipped, previous one still sending", now);
         }

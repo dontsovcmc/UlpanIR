@@ -12,12 +12,14 @@ void proto_uuid(proto_uuid_t which, uint8_t out[16]) {
 }
 
 const char *proto_config_write(const uint8_t *buf, size_t len, settings_t *work,
-                               const char *(*save)(const settings_t *)) {
+                               const char *(*save)(const settings_t *), void (*forget_bond)(void)) {
     settings_t s;
     const char *err = settings_parse(buf, len, &s);
     if (!err) err = save(&s);
-    if (!err) *work = s;
-    return err;
+    if (err) return err;
+    if (hid_kind(s.key_a, s.key_b) != hid_kind(work->key_a, work->key_b)) forget_bond();
+    *work = s;
+    return NULL;
 }
 
 void proto_config_read(const settings_t *work, uint8_t out[SETTINGS_BLOCK_LEN]) { settings_serialize(work, out); }
@@ -35,7 +37,7 @@ void proto_status(uint16_t battery_mv, uint8_t active_slot, uint8_t out[PROTO_ST
 const char *proto_test_write(const uint8_t *buf, size_t len, const settings_t *work, button_code_t *code) {
     settings_t passed;
     const settings_t *src = work;
-    if (len != 1 && len != 1 + SETTINGS_BLOCK_LEN) return "test length is not 1 or 16";
+    if (len != 1 && len != 1 + SETTINGS_BLOCK_LEN) return "test length is not 1 or 19";
     if (len == 1 + SETTINGS_BLOCK_LEN) {
         const char *err = settings_parse(buf + 1, SETTINGS_BLOCK_LEN, &passed);
         if (err) return err;
@@ -59,6 +61,12 @@ void proto_adv_name(const uint8_t mac[6], char out[PROTO_NAME_LEN + 1]) {
 }
 
 bool proto_ping_off(const uint8_t *buf, size_t len) { return len == 1 && buf[0] == PROTO_PING_OFF; }
+
+uint8_t proto_battery_percent(uint16_t mv) {
+    if (mv <= 2000) return 0;
+    if (mv >= 3000) return 100;
+    return (uint8_t)((mv - 2000) / 10);
+}
 
 uint16_t proto_vbat_mv(uint16_t adc) {
     uint32_t v = (uint32_t)adc * 1050u / 512u;
