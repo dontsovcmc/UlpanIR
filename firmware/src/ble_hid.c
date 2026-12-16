@@ -5,6 +5,7 @@
 #include "battery.h"
 #include "battservice.h"
 #include "board.h"
+#include "bond_store.h"
 #include "config.h"
 #include "hal_sleep.h"
 #include "hid_buttons.h"
@@ -12,6 +13,7 @@
 #include "hid_service.h"
 #include "hid_session.h"
 #include "hiddev.h"
+#include "hidkbd.h"
 #include "log.h"
 #include "proto.h"
 
@@ -19,12 +21,14 @@
 #define EVT_SESSION 0x0002
 #define EVT_LINK    0x0004
 #define EVT_END     0x0008
+#define EVT_RELEASE 0x0010
 
 #define POLL_MS         10  /* buttons while one is down or bouncing */
 #define SEARCH_TICK_MS  50  /* indicator blink while searching */
 #define LINKED_TICK_MS  1000
 #define LINK_POLL_MS    50  /* connected, waiting for encryption and notifications */
 #define END_MS          200 /* link closed: let the host see it before the power goes */
+#define RELEASE_RETRY_MS 10 /* "all keys released" did not fit in the radio queue: again until it goes */
 #define ADV_INT_MIN     48  /* 30-50 ms in 0.625 ms units, as the SDK's initial HID advertising */
 #define ADV_INT_MAX     80
 
@@ -38,6 +42,8 @@ static bool to_config; /* ending into the config mode, not off */
 static bool ending;
 static uint8_t batt_percent;
 static volatile bool button_irq;
+static uint8_t release_id, release_len; /* a release report still to send, release_len = 0: none */
+static uint8_t release_report[HID_KEYBOARD_LEN];
 
 static uint32_t now_ms(void) { return TMOS_GetSystemClock() * 5 / 8; } /* 625 us ticks */
 
@@ -59,25 +65,68 @@ static void buttons_irq_init(void) {
     PWR_PeriphWakeUpCfg(ENABLE, RB_SLP_GPIO_WAKE, Long_Delay);
 }
 
-/* ---- keys ---- */
+/* ---- keys: pressed, then all released, so the host has no auto-repeat ---- */
+/* The release goes out or is retried every RELEASE_RETRY_MS while the link lasts: a "pressed" without a "released"
+ * would make the host repeat the arrow. Returns true when nothing is left to send. */
+static bool flush_release(void) {
+    if (!release_len) return true;
+    if (!connected) { /* the host releases all keys of a device that disconnected */
+        release_len = 0;
+        return true;
+    }
+    if (HidDev_Report(release_id, HID_REPORT_TYPE_INPUT, release_len, release_report) == SUCCESS) {
+        release_len = 0;
+        return true;
+    }
+    tmos_start_task(task_id, EVT_RELEASE, MS1_TO_SYSTEM_TIME(RELEASE_RETRY_MS));
+    return false;
+}
+
 static void send_key(hb_event_t button) {
     if (button != HB_A && button != HB_B) return;
     uint8_t key = button == HB_A ? work->key_a : work->key_b;
     const hid_key_info_t *k = hid_key(key);
     if (!k) return;
-    uint8_t st;
-    if (k->report == HID_REPORT_KEYBOARD) { /* pressed, then all released: no auto-repeat, no stuck key */
-        uint8_t r[HID_KEYBOARD_LEN] = {0, 0, (uint8_t)k->code};
-        st = HidDev_Report(HID_RPT_ID_KEYBOARD, HID_REPORT_TYPE_INPUT, sizeof(r), r);
-        r[2] = 0;
-        st |= HidDev_Report(HID_RPT_ID_KEYBOARD, HID_REPORT_TYPE_INPUT, sizeof(r), r);
-    } else {
-        uint8_t r[HID_CONSUMER_LEN] = {LO_UINT16(k->code), HI_UINT16(k->code)};
-        st = HidDev_Report(HID_RPT_ID_CONSUMER, HID_REPORT_TYPE_INPUT, sizeof(r), r);
-        r[0] = r[1] = 0;
-        st |= HidDev_Report(HID_RPT_ID_CONSUMER, HID_REPORT_TYPE_INPUT, sizeof(r), r);
+    if (!flush_release()) { /* the previous key is still held on the host: this press is dropped */
+        LOG("hid: %c dropped, previous release still queued", button == HB_A ? 'A' : 'B');
+        return;
     }
-    LOG("hid: %c -> key %u (usage 0x%02X)%s", button == HB_A ? 'A' : 'B', key, k->code, st ? " NOT SENT" : "");
+    uint8_t press[HID_KEYBOARD_LEN] = {0};
+    bool kbd = k->report == HID_REPORT_KEYBOARD;
+    uint8_t id = kbd ? HID_RPT_ID_KEYBOARD : HID_RPT_ID_CONSUMER;
+    uint8_t len = kbd ? HID_KEYBOARD_LEN : HID_CONSUMER_LEN;
+    if (kbd) {
+        press[2] = (uint8_t)k->code;
+    } else {
+        press[0] = LO_UINT16(k->code);
+        press[1] = HI_UINT16(k->code);
+    }
+    if (HidDev_Report(id, HID_REPORT_TYPE_INPUT, len, press) != SUCCESS) {
+        LOG("hid: %c -> key %u NOT SENT", button == HB_A ? 'A' : 'B', key);
+        return;
+    }
+    release_id = id;
+    release_len = len;
+    tmos_memset(release_report, 0, sizeof(release_report));
+    if (flush_release())
+        LOG("hid: %c -> key %u (usage 0x%02X)", button == HB_A ? 'A' : 'B', key, k->code);
+    else
+        LOG("hid: %c -> key %u (usage 0x%02X), release queued", button == HB_A ? 'A' : 'B', key, k->code);
+}
+
+/* One bonded host, the last one (design.md decision 5): a new host starts pairing -> the old bonds are erased in
+ * DataFlash before the library saves the new one. Called by vendor hiddev.c (hidkbd.h). */
+void hid_pair_state(uint8_t state, uint8_t status) {
+    if (state == GAPBOND_PAIRING_STATE_STARTED) {
+        uint8_t bonds = 0;
+        GAPBondMgr_GetParameter(GAPBOND_BOND_COUNT, &bonds);
+        LOG("hid: pairing started, %u old bond(s)", bonds);
+        if (bonds && !bond_store_erase()) LOG("hid: old bonds NOT erased (flash)");
+    } else if (state == GAPBOND_PAIRING_STATE_BOND_SAVED) {
+        LOG("hid: bond saved (status 0x%02X)", status);
+    } else if (status != SUCCESS) {
+        LOG("hid: pairing state %u failed, status 0x%02X", state, status);
+    }
 }
 
 /* ---- ending: off, or a restart into the config mode ---- */
@@ -85,15 +134,16 @@ static void end_session(bool config) {
     if (ending) return;
     ending = true;
     to_config = config;
-    led_set(0);
+    led_set(config); /* config: the light stays on until the restart, "keep holding" */
     hal_sleep_allow(false);
     HidDev_Close(); /* terminates the link, or stops advertising */
     tmos_start_task(task_id, EVT_END, MS1_TO_SYSTEM_TIME(END_MS));
 }
 
 static void finish(void) {
-    if (to_config) { /* main sees a software reset with both buttons down -> config mode (decision 9) */
+    if (to_config) { /* main sees the mark after the software reset -> config mode (decision 9) */
         LOG("hid: both buttons %u ms -> restart into the config mode", CONFIG_HOLD_MS);
+        R8_GLOB_RESET_KEEP = HID_RESET_TO_CONFIG;
         SYS_ResetExecute();
     }
     LOG("hid: session over, switching off");
@@ -227,6 +277,10 @@ static tmosEvents process_event(tmosTaskID id, tmosEvents events) {
     if (events & EVT_LINK) {
         link_step();
         return events ^ EVT_LINK;
+    }
+    if (events & EVT_RELEASE) {
+        flush_release();
+        return events ^ EVT_RELEASE;
     }
     if (events & EVT_END) {
         finish();

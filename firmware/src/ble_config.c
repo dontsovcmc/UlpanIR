@@ -6,6 +6,7 @@
 #include "battery.h"
 #include "HAL.h"
 #include "board.h"
+#include "bond_store.h"
 #include "config.h"
 #include "ir_tx.h"
 #include "log.h"
@@ -73,8 +74,10 @@ static gattAttribute_t attrs[] = {
 /* The saved keys changed the device kind of the Bluetooth mode: the host's bond (with the old report map) is erased,
  * the next press pairs anew (design.md decision 5). Before the write response. */
 static void forget_bond(void) {
-    GAPBondMgr_SetParameter(GAPBOND_ERASE_ALLBONDS, 0, NULL);
-    LOG("ble: device kind changed, Bluetooth bond erased");
+    if (bond_store_erase())
+        LOG("ble: device kind changed, Bluetooth bond erased");
+    else
+        LOG("ble: device kind changed, but the bond erase FAILED (flash)");
 }
 
 static bool is_uuid(const gattAttribute_t *a, const uint8_t *u) {

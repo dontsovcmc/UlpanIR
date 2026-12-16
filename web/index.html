@@ -560,7 +560,9 @@ function preview() {
   }
   $('#block').textContent = err ? errText(err) : hex(encodeBlock(s));
   // the remote forgets its pairing when the keys change what it presents itself as (docs/ble_protocol.md)
-  const repair = connected && pairedKind !== null && hidKind(s.a.key, s.b.key) !== pairedKind;
+  // the chosen keys change the device kind, or a saved change already erased the pairing (choosing the old keys
+  // again does not bring it back)
+  const repair = connected && pairedKind !== null && (bondErased || hidKind(s.a.key, s.b.key) !== pairedKind);
   $('#bleRepair').textContent = repair ? tr('bleRepair', { name: device?.name ?? 'UlpanIR' }) : '';
   $('#bleRepair').hidden = !repair;
 }
@@ -668,8 +670,9 @@ for (const k of ['a', 'b']) {
 // ---- Bluetooth ----
 let device = null, ch = {}, queue = Promise.resolve(), connected = false;
 // oldFw: the remote answered a settings block of firmware before 0.6.0 — only the update is offered.
-// pairedKind: what the remote presented itself as when the page connected (null before).
-let oldFw = false, pairedKind = null;
+// pairedKind: the device kind saved in the remote now (null before connecting); bondErased: a save in this
+// connection changed it, so the remote has forgotten its laptop or phone (docs/ble_protocol.md).
+let oldFw = false, pairedKind = null, bondErased = false;
 // firmware update (fw/latest.json and the slot images, published on Pages from the latest GitHub Release)
 let latest = null, latestError = 'fwNoRelease', remote = null, plan = null, updating = false, updated = false;
 const session = new Session(timers);
@@ -689,6 +692,9 @@ async function save() {
   try {
     await gatt(() => ch.config.writeValueWithResponse(block));
     lastWritten = h;
+    const kind = hidKind(s.a.key, s.b.key);
+    if (kind !== pairedKind) { bondErased = true; pairedKind = kind; }
+    preview();
     status('savedAll', 'ok');
   } catch (e) { console.warn('write', e); status('writeFailed', 'err'); }
 }
@@ -696,7 +702,7 @@ async function save() {
 function setConnected(on) {
   connected = on;
   document.body.classList.toggle('connected', on);
-  if (!on) { clearTimeout(saveTimer); deviceState = null; remote = null; plan = null; oldFw = false; pairedKind = null; }
+  if (!on) { clearTimeout(saveTimer); deviceState = null; remote = null; plan = null; oldFw = false; pairedKind = null; bondErased = false; }
   refreshButtons();
   renderDynamic();
 }

@@ -63,7 +63,9 @@ static bool fade_out(uint32_t total_ms, uint32_t *spent_ms) {
 
 int main(void) {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
-    bool sw_reset = SYS_GetLastResetSta() == RST_STATUS_SW;
+    /* the Bluetooth session restarts the chip to enter the config mode (design.md decision 9) */
+    bool to_config = SYS_GetLastResetSta() == RST_STATUS_SW && R8_GLOB_RESET_KEEP == HID_RESET_TO_CONFIG;
+    R8_GLOB_RESET_KEEP = 0;
     board_init();
     log_init();
     ir_tx_init();
@@ -76,10 +78,8 @@ int main(void) {
     slot_confirm_running();
     log_settings(stored ? "settings" : "settings (flash empty or damaged)", &settings);
 
-    /* The Bluetooth session restarts the chip to enter the config mode (design.md decision 9): software reset with
-     * both buttons still down -> config mode at once. Other software resets come with the buttons released. */
-    if (sw_reset && btn_a_down() && btn_b_down()) {
-        LOG("restart with both buttons down -> config mode");
+    if (to_config) {
+        LOG("restart from the Bluetooth session -> config mode");
         ble_config_run(&settings); /* does not return */
     }
     if (settings.mode == MODE_BLE) {
