@@ -7,7 +7,7 @@ import {
   OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
-import { DEVICES, findPreset } from '../devices.js';
+import { DEVICES, findPreset, finderVariants, byName } from '../devices.js';
 
 // Same bytes as firmware/test/test_settings.c: A = NEC 0x32/0x02, B = NEC 0x32/0x03.
 const EXAMPLE = [0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0x00, 0x01, 0x32, 0, 0, 0, 0x03, 0x00];
@@ -202,6 +202,52 @@ test('session: accelerated timers (debug parameter)', () => {
   assert.deepEqual(log.filter(([a]) => a !== 'ping'), [['warn', 9000], ['disconnect', 15000]]);
 });
 
+test('device list: a code shared by several models is shown under the model the user picked', () => {
+  const p = findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x81 });
+  const twins = Object.entries(DEVICES.projector.brands.optoma.models)
+    .filter(([, m]) => m.buttons.power?.command === 0x81 && m.buttons.power.address === 0x32).map(([id]) => id);
+  assert.ok(twins.length >= 2, 'at least two Optoma models share Power 0x32/0x81');
+  const other = twins.find((id) => id !== p.model);
+  const prefer = { type: 'projector', brand: 'optoma', model: other };
+  assert.deepEqual(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x81 }, prefer), { ...prefer, action: 'power' });
+  // the preferred model does not have this code: the first model with it is shown
+  assert.equal(findPreset({ assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x0200 }, prefer).model, 'tzz00000009a');
+});
+
+test('device list: Optoma models are grouped by code set, each model in exactly one group, names alphabetical', () => {
+  const groups = Object.values(DEVICES.projector.brands.optoma.models);
+  const all = groups.flatMap((g) => g.models);
+  assert.equal(new Set(all).size, all.length, 'no model in two groups');
+  assert.ok(all.length >= 90 && groups.length < 20, `${all.length} models in ${groups.length} groups`);
+  for (const g of groups) assert.deepEqual(g.models, [...g.models].sort(byName));
+  const key = (b) => JSON.stringify(Object.entries(b).sort());
+  assert.equal(new Set(groups.map((g) => key(g.buttons))).size, groups.length, 'every group has its own code set');
+  assert.equal(Object.keys(DEVICES.projector.brands.optoma.models)[0], 'x341', 'the X341 group first (the default)');
+});
+
+test('model finder: one variant per probe code, models with the same code together, never a power-off code', () => {
+  const v = finderVariants('projector');
+  const key = (c) => `${c.protocol ?? IRP.NEC}/${c.address}/${c.command}`;
+  assert.equal(new Set(v.map((x) => x.how + key(x.code))).size, v.length, 'every probe code is tried once');
+  for (const x of v) {
+    const models = DEVICES.projector.brands[x.brand].models;
+    for (const id of x.models) {
+      const b = models[id].buttons, probe = b.power ?? b.powerToggle ?? b.volUp ?? b.mute;
+      assert.equal(key(probe), key(x.code), id);
+      if (b.powerOff) assert.notEqual(key(b.powerOff), key(x.code), `${id}: power off is never a probe`);
+    }
+    if (x.blank) for (const id of x.models) assert.equal(key(models[id].buttons.blank), key(x.blank));
+  }
+  assert.equal(v[0].how, 'power');
+  const classic = v.find((x) => x.names.includes('X341'));
+  assert.deepEqual(classic.code, { address: 0x32, command: 0x81 });
+  assert.ok(classic.names.includes('X400') && classic.names.includes('EH341'));
+  assert.deepEqual(classic.names, [...classic.names].sort(byName), 'model names alphabetical');
+  assert.equal(v.find((x) => x.names.includes('ZW350')).how, 'volUp');
+  assert.deepEqual(finderVariants('tv').map((x) => x.names), [['TZZ00000009A']]);
+  assert.deepEqual(finderVariants('nothing'), []);
+});
+
 test('device list: presets are found again by protocol, address and command', () => {
   const tv = DEVICES.tv.brands.panasonic.models.tzz00000009a.buttons.powerToggle;
   assert.deepEqual(tv, { protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0 });
@@ -209,7 +255,7 @@ test('device list: presets are found again by protocol, address and command', ()
   assert.equal(findPreset({ assigned: true, protocol: IRP.NECEXT, address: tv.address, command: tv.command }), null);
   assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x81 }).action, 'power');
   assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x8a }).action, 'blank');
-  assert.deepEqual(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02 }), { type: 'projector', brand: 'optoma', model: 'uhz45', action: 'power' });
+  assert.deepEqual(findPreset({ assigned: true, protocol: IRP.NECEXT, address: 0xffff, command: 0x17e8 }), { type: 'projector', brand: 'optoma', model: 'ff', action: 'power' });
   assert.equal(findPreset({ assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x0200 }).action, 'volUp');
   assert.equal(findPreset({ assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x0210 }).action, 'volDown');
   assert.equal(findPreset({ assigned: false, protocol: IRP.NEC, address: 0x32, command: 0x02 }), null);
