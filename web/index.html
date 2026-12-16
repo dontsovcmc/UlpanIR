@@ -343,8 +343,11 @@
 
 <dialog id="finder">
   <p><b data-i18n="finderTitle"></b></p>
-  <ol><li data-i18n="finderStep1"></li><li data-i18n="finderStep2"></li></ol>
-  <label class="fmode"><span data-i18n="finderCheckWith"></span> <select id="finderMode"></select></label>
+  <div id="finderPrep"><!-- once, before the first code: get ready and pick the button to try -->
+    <ol><li data-i18n="finderStep1"></li><li data-i18n="finderStep2"></li></ol>
+    <label class="fmode"><span data-i18n="finderCheckWith"></span> <select id="finderMode"></select></label>
+    <div class="dlg-row"><button class="primary" id="finderStart" data-i18n="finderStart"></button></div>
+  </div>
   <p class="fvar" id="finderVariant"></p>
   <div class="models3" id="finderModels"></div>
   <div id="finderRun">
@@ -743,19 +746,21 @@ function finderCode(v) { // which code this variant is tried with, and how the t
   if (F.mode === 'blank' && v.blank) return { code: v.blank, how: 'blank' };
   return { code: v.code, how: v.how };
 }
+const FINDER_KEY = { power: 'actPower', blank: 'actBlank', volUp: 'actVolUp', mute: 'actMute' }; // the code's name on «Send»
 const FINDER_ASK = { // the question per way of checking; the answers are just «Yes» / «No»
   power: 'finderAskPower', blank: 'finderAskBlank', volUp: 'finderAskVolume', mute: 'finderAskMute',
 };
 function renderFinder() {
   if (!$('#finder').open || !F) return;
   setOptions($('#finderMode'), [['power', tr('finderModePower')], ['blank', tr('finderModeBlank')]], F.mode);
-  const done = F.result !== null, v = F.variants[F.i];
-  $('#finderRun').hidden = done;
-  $('#finderVariant').hidden = $('#finderModels').hidden = F.result === 'notFound';
+  const done = F.result !== null, v = F.variants[F.i], prep = F.stage === 'prep';
+  $('#finderPrep').hidden = !prep;
+  $('#finderRun').hidden = done || prep;
+  $('#finderVariant').hidden = $('#finderModels').hidden = prep || F.result === 'notFound';
   $('#finderResult').hidden = !done;
   $('#finderAgain').hidden = F.result !== 'notFound';
   $('#finderClose').textContent = tr(F.result === 'found' ? 'finderDone' : 'finderBack');
-  $('#finderMode').disabled = done || F.sent;
+  if (prep) return;
   if (done) {
     if (F.result === 'found') {
       $('#finderVariant').textContent = tr('finderFoundTitle', { brand: F.found.brandName, count: F.found.names.length });
@@ -773,7 +778,7 @@ function renderFinder() {
     : F.mode === 'blank' && how !== 'blank' ? tr('finderNoBlank') : '';
   $('#finderHint').textContent = hint;
   $('#finderHint').hidden = !hint;
-  $('#finderSend').textContent = tr('finderSend');
+  $('#finderSend').textContent = tr('finderSendCode', { name: tr(FINDER_KEY[how]) });
   $('#finderSend').disabled = F.busy;
   $('#finderAsk').hidden = !F.sent;
   $('#finderQuestion').textContent = tr(FINDER_ASK[how]);
@@ -781,7 +786,7 @@ function renderFinder() {
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 function openFinder(k) {
-  F = { type: sel(k, 'type').value, mode: 'power', i: 0, sent: false, busy: false, result: null, found: null, actions: null };
+  F = { type: sel(k, 'type').value, stage: 'prep', mode: 'power', i: 0, sent: false, busy: false, result: null, found: null, actions: null };
   F.variants = finderVariants(F.type);
   $('#finder').showModal();
   renderFinder();
@@ -831,7 +836,8 @@ $('#finderNo').addEventListener('click', () => {
   renderFinder();
 });
 $('#finderMode').addEventListener('change', () => { F.mode = $('#finderMode').value; renderFinder(); });
-$('#finderAgain').addEventListener('click', () => { Object.assign(F, { i: 0, sent: false, result: null }); renderFinder(); });
+$('#finderStart').addEventListener('click', () => { F.stage = 'run'; renderFinder(); });
+$('#finderAgain').addEventListener('click', () => { Object.assign(F, { stage: 'prep', i: 0, sent: false, result: null }); renderFinder(); });
 $('#finderClose').addEventListener('click', () => $('#finder').close());
 $('#finder').addEventListener('close', () => { F = null; });
 for (const k of ['a', 'b']) panelOf(k).querySelector('[data-find]').addEventListener('click', () => openFinder(k));
