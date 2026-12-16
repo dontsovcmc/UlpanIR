@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
-  Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN, MODE, KEYS, KEY_LIST, hidKind,
+  Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN, MODE, KEYS, KEY_LIST, hidKind, keysFor,
   OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes, errorReason,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
@@ -55,7 +55,7 @@ test('decode: wrong version, length, mode, key or protocol is rejected', () => {
   assert.throws(() => decodeBlock(Uint8Array.from([0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0, 0x01, 0x32, 0, 0, 0, 0x03, 0])), /errOldFirmware/);
   assert.throws(() => decodeBlock(Uint8Array.from([0x03, ...EXAMPLE.slice(1, 15)])), /errBlockLength/);
   assert.throws(() => decodeBlock(Uint8Array.from([0x04, ...EXAMPLE.slice(1)])), /errBlockVersion/);
-  for (const [at, v] of [[1, 2], [2, 3], [3, 7]]) {
+  for (const [at, v] of [[1, 2], [2, 6], [3, 7]]) { // key 6: not defined (5 = video, fw 0.7.0)
     const b = Uint8Array.from(EXAMPLE);
     b[at] = v;
     assert.throws(() => decodeBlock(b), /errBlockMode/);
@@ -66,9 +66,18 @@ test('decode: wrong version, length, mode, key or protocol is rejected', () => {
 });
 
 test('keys: the same table as firmware/src/hid_keys.c', () => {
-  assert.deepEqual(KEYS, { NEXT: 0, PREV: 1, SHUTTER: 2 });
-  assert.deepEqual(KEY_LIST.map((k) => [k.id, k.report]), [[0, 'keyboard'], [1, 'keyboard'], [2, 'consumer']]);
-  for (const k of KEY_LIST) for (const p of ['key', 'keyShort']) assert.ok(`${p}${k.name}` in STRINGS.en, p + k.name);
+  assert.deepEqual(KEYS, { NEXT: 0, PREV: 1, SHUTTER: 2, PAGE_UP: 3, PAGE_DOWN: 4, VIDEO: 5 });
+  assert.deepEqual(KEY_LIST.map((k) => [k.id, k.report]),
+    [[0, 'keyboard'], [1, 'keyboard'], [2, 'consumer'], [3, 'keyboard'], [4, 'keyboard'], [5, 'consumer']]);
+  for (const k of KEY_LIST) for (const p of ['key', 'keyShort', 'keyCap']) assert.ok(`${p}${k.name}` in STRINGS.en, p + k.name);
+});
+
+test('keysFor: Page Up/Down and the video only for firmware 0.7.0 and later', () => {
+  const ids = (fw) => keysFor(fw).map((k) => k.id);
+  assert.deepEqual(ids('0.6.1'), [0, 1, 2]); // older firmware refuses keys 3-5 ("unknown key")
+  assert.deepEqual(ids('0.7.0'), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(ids('1.0.0'), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(ids(undefined), [0, 1, 2, 3, 4, 5]); // the preview without a remote shows everything
 });
 
 test('hidKind: keyboard with any arrow, remote with shutters only (as hid_kind in test_hid_keys.c)', () => {
@@ -77,6 +86,9 @@ test('hidKind: keyboard with any arrow, remote with shutters only (as hid_kind i
   assert.equal(hidKind(KEYS.NEXT, KEYS.SHUTTER), 'keyboard');
   assert.equal(hidKind(KEYS.SHUTTER, KEYS.PREV), 'keyboard');
   assert.equal(hidKind(KEYS.SHUTTER, KEYS.SHUTTER), 'remote');
+  assert.equal(hidKind(KEYS.VIDEO, KEYS.SHUTTER), 'remote');
+  assert.equal(hidKind(KEYS.PAGE_UP, KEYS.VIDEO), 'keyboard');
+  assert.equal(hidKind(KEYS.SHUTTER, KEYS.PAGE_DOWN), 'keyboard');
 });
 
 test('defaults: IR mode, nothing assigned, keys next and previous', () => {

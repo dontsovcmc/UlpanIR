@@ -136,6 +136,8 @@
   .rows { display: grid; }
   .row { display: grid; grid-template-columns: 40px 170px 1fr; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid #E3E8ED; }
   .row:first-child { border-top: 0; }
+  .keyhint { margin: 4px 0 0 52px; color: var(--steel); font-size: 15px; }
+  .keyhint[hidden] { display: none; }
   .row.keyrow { grid-template-columns: 40px 1fr; } /* Bluetooth: иконка и список в одну строку, без подписи */
   .ico { width: 40px; height: 40px; border-radius: 11px; background: var(--well); border: 1px solid var(--hair); display: grid; place-items: center; color: var(--ink); }
   .ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -338,6 +340,7 @@
       <template id="panelTpl">
         <div class="rows ble-only">
           <div class="row keyrow"><span class="ico" data-ico="key"></span><select data-key data-i18n-label="keyLabel"></select></div>
+          <p class="keyhint" data-key-hint hidden></p>
         </div>
         <div class="rows ir-only">
           <div class="row"><span class="ico" data-ico="type"></span><span data-i18n="deviceType"></span><select data-pick="type"></select></div>
@@ -442,7 +445,7 @@
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
-  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, hidKind,
+  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, keysFor, hidKind,
   errorReason,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
@@ -469,6 +472,9 @@ const I = {
   keyNext: '<path d="M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5"/>',
   keyPrev: '<path d="M19.5 12h-14M11 6.5 5.5 12l5.5 5.5"/>',
   keyShutter: '<path d="M3 8.5a2 2 0 0 1 2-2h2.4l1.6-2.2h6l1.6 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>',
+  keyPageUp: '<path d="M5 4.5h14M12 20V9M6.5 14.5 12 9l5.5 5.5"/>',
+  keyPageDown: '<path d="M5 19.5h14M12 4v11M6.5 9.5 12 15l5.5-5.5"/>',
+  keyVideo: '<rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/>',
   freeze: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M10 8.5v5M14 8.5v5M8.5 21h7"/>',
   volUp: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 12h5M18 9.5v5"/>',
   volDown: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 12h5"/>',
@@ -581,11 +587,16 @@ function fillForm(s) {
 const keyName = (id, short) => tr((short ? 'keyShort' : 'key') + (keyInfo(id)?.name ?? ''));
 function renderKeys(k) {
   const select = panelOf(k).querySelector('[data-key]'), keep = select.value;
-  // the action and the key the remote presses: "Next slide (right arrow →)"
-  setOptions(select, KEY_LIST.map((x) => [String(x.id), `${keyName(x.id)} (${tr('keyCap' + x.name)})`]), keep);
+  // the action and the key the remote presses: "Next slide (right arrow →)"; only the keys this remote's firmware takes
+  setOptions(select, keysFor(remote?.firmware).map((x) => [String(x.id), `${keyName(x.id)} (${tr('keyCap' + x.name)})`]), keep);
+  renderKeyIcon(k);
 }
 function renderKeyIcon(k) {
-  panelOf(k).querySelector('[data-ico=key]').innerHTML = svgIcon('key' + (keyInfo(Number(panelOf(k).querySelector('[data-key]').value))?.name ?? ''));
+  const name = keyInfo(Number(panelOf(k).querySelector('[data-key]').value))?.name ?? '';
+  panelOf(k).querySelector('[data-ico=key]').innerHTML = svgIcon('key' + name);
+  const hint = panelOf(k).querySelector('[data-key-hint]'); // the video: how to hold the button
+  hint.textContent = name === 'Video' ? tr('keyHintVideo') : '';
+  hint.hidden = name !== 'Video';
 }
 function showMode() { document.body.classList.toggle('ble', readForm().mode === MODE.BLE); }
 // the remote's buttons are named as a teacher sees them: "Big button: …", not "Button A: …"
@@ -836,6 +847,7 @@ function setConnected(on) {
   document.body.classList.toggle('live', on);
   if (!on) {
     clearTimeout(saveTimer); deviceState = null; remote = null; plan = null;
+    for (const k of ['a', 'b']) renderKeys(k); // no remote: the preview offers every key
     oldFw = false; pairedKind = null; bondErased = false;
     if ($('#finder').open) $('#finder').close();
   }
@@ -864,6 +876,7 @@ async function readAll() {
     $('#fwCard').open = true;
     return;
   }
+  for (const k of ['a', 'b']) renderKeys(k); // the keys of this remote's firmware, before its block fills the form
   fillForm(s);
   lastWritten = hex(encodeBlock(readForm()));
   pairedKind = hidKind(s.a.key, s.b.key);
