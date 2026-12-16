@@ -7,6 +7,7 @@
 
 #include "core/adc.h"
 #include "core/ble.h"
+#include "core/carrier.h"
 #include "core/console.h"
 #include "core/debug.h"
 #include "core/io.h"
@@ -49,6 +50,7 @@ struct Deps {
   Ble &ble;
   IrGate &ir;
   Memory &mem;
+  CarrierProbe &carrier;
   const char *version;
 };
 
@@ -69,6 +71,7 @@ class Stand {
   void cmd_lines(char *mode);
   void cmd_power();
   void cmd_ir(char *mode);
+  void cmd_carrier(char *ms);
   void cmd_chip();
   void cmd_flash(char *len, char *crc);
   void cmd_erase(char *area);
