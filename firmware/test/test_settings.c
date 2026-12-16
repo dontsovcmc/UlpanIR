@@ -78,8 +78,11 @@ static void test_validation(void) {
     CHECK(parse_mod(1, 1) == NULL);             /* mode Bluetooth */
     CHECK(parse_mod(1, 2) != NULL);             /* mode 2: not defined */
     CHECK(parse_mod(2, 2) == NULL);             /* key A = shutter */
-    CHECK(parse_mod(2, 3) != NULL);             /* key 3: not defined */
-    CHECK(parse_mod(3, 7) != NULL);             /* key B 7 (spec scenario "Неизвестная клавиша") */
+    CHECK(parse_mod(2, 5) == NULL);             /* key A = iPhone video (fw 0.7.0) */
+    CHECK(parse_mod(2, 6) == NULL);             /* key A = Enter (fw 0.7.0) */
+    CHECK(parse_mod(2, 7) == NULL);             /* key A = not used (fw 0.7.0) */
+    CHECK(parse_mod(2, 8) != NULL);             /* key 8: not defined */
+    CHECK(parse_mod(3, 9) != NULL);             /* key B 9 (spec scenario "Неизвестная клавиша") */
     CHECK(parse_mod(4, 0x21) != NULL);          /* flags bit 5 */
     CHECK(parse_mod(4, 0x1D) != NULL);          /* protocol 14: not defined */
     CHECK(parse_mod(4, 0x1B) == NULL);          /* protocol 13 = Pioneer */

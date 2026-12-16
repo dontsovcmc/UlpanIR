@@ -44,6 +44,8 @@ static uint8_t batt_percent;
 static volatile bool button_irq;
 static uint8_t release_id, release_len; /* a release report still to send, release_len = 0: none */
 static uint8_t release_report[HID_KEYBOARD_LEN];
+static uint8_t held_id, held_len; /* a "hold" key (video) down on the host until its button is released; 0: none */
+static hb_event_t held_button;
 
 static uint32_t now_ms(void) { return TMOS_GetSystemClock() * 5 / 8; } /* 625 us ticks */
 
@@ -82,11 +84,13 @@ static bool flush_release(void) {
     return false;
 }
 
-static void send_key(hb_event_t button) {
+/* tap: press and release at once even for a "hold" key — the press that woke the remote is sent when the link
+ * comes, its button is long released by then. */
+static void send_key(hb_event_t button, bool tap) {
     if (button != HB_A && button != HB_B) return;
     uint8_t key = button == HB_A ? work->key_a : work->key_b;
     const hid_key_info_t *k = hid_key(key);
-    if (!k) return;
+    if (!k || k->report == HID_REPORT_NONE) return; /* "not used" */
     if (!flush_release()) { /* the previous key is still held on the host: this press is dropped */
         LOG("hid: %c dropped, previous release still queued", button == HB_A ? 'A' : 'B');
         return;
@@ -105,6 +109,13 @@ static void send_key(hb_event_t button) {
         LOG("hid: %c -> key %u NOT SENT", button == HB_A ? 'A' : 'B', key);
         return;
     }
+    if (k->hold && !tap) { /* released by release_key() when the button is */
+        held_id = id;
+        held_len = len;
+        held_button = button;
+        LOG("hid: %c -> key %u (usage 0x%02X), held", button == HB_A ? 'A' : 'B', key, k->code);
+        return;
+    }
     release_id = id;
     release_len = len;
     tmos_memset(release_report, 0, sizeof(release_report));
@@ -112,6 +123,21 @@ static void send_key(hb_event_t button) {
         LOG("hid: %c -> key %u (usage 0x%02X)", button == HB_A ? 'A' : 'B', key, k->code);
     else
         LOG("hid: %c -> key %u (usage 0x%02X), release queued", button == HB_A ? 'A' : 'B', key, k->code);
+}
+
+/* The button of a held key was released (HB_A_UP / HB_B_UP). The release queue is empty here: send_key() presses
+ * only after the previous release went out, and nothing else is pressed while a key is held. */
+static void release_key(hb_event_t up) {
+    hb_event_t button = up == HB_A_UP ? HB_A : up == HB_B_UP ? HB_B : HB_NONE;
+    if (!held_len || button != held_button) return;
+    release_id = held_id;
+    release_len = held_len;
+    held_len = 0;
+    tmos_memset(release_report, 0, sizeof(release_report));
+    if (flush_release())
+        LOG("hid: %c released", button == HB_A ? 'A' : 'B');
+    else
+        LOG("hid: %c released, queued", button == HB_A ? 'A' : 'B');
 }
 
 /* One bonded host, the last one (design.md decision 5): a new host starts pairing -> the old bonds are erased in
@@ -168,6 +194,12 @@ static void session_step(void) {
     tmos_start_task(task_id, EVT_SESSION, MS1_TO_SYSTEM_TIME(next));
 }
 
+/* A button set to "not used": its press neither sends nor flashes nor wakes a pending key. */
+static bool button_unused(hb_event_t e) {
+    const hid_key_info_t *k = hid_key(e == HB_A ? work->key_a : e == HB_B ? work->key_b : HID_KEY_COUNT);
+    return k && k->report == HID_REPORT_NONE;
+}
+
 static void buttons_step(void) {
     if (ending) return;
     uint32_t now = now_ms();
@@ -176,7 +208,10 @@ static void buttons_step(void) {
         end_session(true);
         return;
     }
-    if (e != HB_NONE) send_key(hid_session_press(&session, now, e));
+    if (e == HB_A_UP || e == HB_B_UP)
+        release_key(e);
+    else if (e != HB_NONE && !button_unused(e))
+        send_key(hid_session_press(&session, now, e), false);
     if (hid_buttons_busy(&buttons)) tmos_start_task(task_id, EVT_BUTTONS, MS1_TO_SYSTEM_TIME(POLL_MS));
     session_step();
 }
@@ -186,7 +221,7 @@ static void link_step(void) {
     if (ending || !connected || session.state != HS_SEARCH) return;
     if (linkDB_State(conn_handle, LINK_ENCRYPTED) && hid_service_ready(conn_handle)) {
         LOG("hid: linked");
-        send_key(hid_session_linked(&session, now_ms()));
+        send_key(hid_session_linked(&session, now_ms()), true);
         session_step();
         return;
     }
@@ -211,6 +246,7 @@ static void state_cb(gapRole_States_t state, gapRoleEvent_t *ev) {
     case GAPROLE_WAITING:
         if (ev->gap.opcode == GAP_LINK_TERMINATED_EVENT && connected) {
             connected = false;
+            held_len = 0; /* the host releases all keys of a device that disconnected */
             LOG("hid: disconnected (reason 0x%02X)", ev->linkTerminate.reason);
             hid_session_disconnected(&session); /* linked before: off; never linked: keep searching */
             session_step();
