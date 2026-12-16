@@ -177,16 +177,17 @@
   #finder .fvar { font-weight: 600; margin: 0 0 4px; }
   #finder .dlg-row { flex-wrap: wrap; margin-top: 12px; }
   #finderClose, #finderNo { margin-left: auto; } /* «Yes» left, «No» right; «Close» / «Done» at the right edge */
+  #finderYes, #finderNo { min-width: 150px; height: 54px; font-size: 18px; font-weight: 600; }
   /* «Send»: an IR pulse to the right of the button each time the remote sends */
   #finder .dlg-row.send { align-items: center; flex-wrap: nowrap; }
   .sendpulse { position: relative; flex: none; width: 40px; height: 40px; }
   .sendpulse i { position: absolute; inset: 0; margin: auto; border-radius: 50%; opacity: 0; }
-  .sendpulse i:first-child { width: 12px; height: 12px; background: var(--ir); }
+  .sendpulse i:first-child { width: 14px; height: 14px; background: var(--ir); opacity: .35; } /* always there; lights up on send */
   .sendpulse i + i { width: 40px; height: 40px; border: 2px solid var(--ir); }
   .sendpulse.go i:first-child { animation: sp-dot .9s ease-out; }
   .sendpulse.go i:nth-child(2) { animation: sp-ring .9s ease-out; }
   .sendpulse.go i:nth-child(3) { animation: sp-ring .9s ease-out .25s; }
-  @keyframes sp-dot { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes sp-dot { 0%, 60% { opacity: 1; } 100% { opacity: .35; } }
   @keyframes sp-ring { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(1); } }
   .alert { max-width: 720px; margin: 0 auto 16px; border: 1px solid #E9C88A; background: #FFF1D6; border-radius: 14px; padding: 14px 18px; font-size: 15px; }
   [hidden] { display: none !important; }
