@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дальность Bluetooth — UlpanIR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #EDF0F3; --panel: #FBFCFD; --ink: #0F1720; --steel: #5B6878; --hair: #CDD4DC; --well: #F2F5F8;
+    --ir: #F0284A; --ok: #0E8F64; --busy: #B7791F;
+    --display: "Unbounded", "IBM Plex Sans", system-ui, sans-serif; --body: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--body); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 20px 60px; }
+  h1 { font: 600 clamp(24px, 3vw, 34px)/1.1 var(--display); letter-spacing: -.02em; margin: 8px 0 18px; }
+  h2 { font: 600 17px/1.2 var(--display); margin: 0 0 12px; }
+  section { background: var(--panel); border: 1px solid var(--hair); border-radius: 18px; padding: 18px; margin: 0 0 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { font: 500 15px var(--body); height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--ink);
+    background: transparent; color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--ink); color: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--ir); outline-offset: 2px; }
+  button.small { height: 36px; padding: 0 14px; font-size: 14px; }
+  .status { color: var(--steel); }
+  .status.ok { color: var(--ok); } .status.err { color: var(--ir); }
+  .note { color: var(--steel); font-size: 14px; margin: 8px 0 0; }
+  .found { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+  .found li { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--well); }
+  .found .nm { flex: 1; }
+  .found .ad { font: 13px var(--mono); color: var(--steel); }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--ink); color: #fff; }
+  .dbm { font: 500 14px var(--mono); width: 70px; text-align: right; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--hair); border-radius: 16px; padding: 14px 16px; background: var(--well); }
+  .card.empty { color: var(--steel); display: grid; place-items: center; min-height: 150px; }
+  .card .who { font-weight: 600; } .card .ad { font: 13px var(--mono); color: var(--steel); }
+  .big { font: 600 48px/1 var(--display); margin: 10px 0 6px; }
+  .big small { font: 500 16px var(--body); color: var(--steel); }
+  .bar { height: 8px; border-radius: 4px; background: var(--hair); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ok); }
+  .last { font-size: 14px; color: var(--steel); margin: 8px 0 10px; }
+  label.mark { display: flex; gap: 8px; align-items: center; }
+  input[type=text] { font: 16px var(--body); height: 44px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 10px; width: 140px; background: #fff; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 12px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--hair); white-space: nowrap; }
+  th { color: var(--steel); font-weight: 500; }
+  td.num { font-family: var(--mono); text-align: right; }
+  td.raw { font-family: var(--mono); color: var(--steel); }
+  tr.rel td { color: var(--steel); }
+  .s0 { color: #1D5FD1; } .s1 { color: #B7491F; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Дальность Bluetooth</h1>
+
+  <section>
+    <h2>1. Приёмник</h2>
+    <div class="row">
+      <button class="primary" id="port">Подключить приёмник (USB)</button>
+      <span class="status" id="portStatus">ESP32-C6 Super Mini с прошивкой из <code>ble-range/</code></span>
+    </div>
+    <p class="note" id="noSerial" hidden>Этот браузер не умеет Web Serial. Откройте страницу в Chrome или Edge на компьютере.</p>
+  </section>
+
+  <section>
+    <h2>2. Пульты</h2>
+    <div class="row">
+      <button id="scan" disabled>Найти (5 с)</button>
+      <label><input type="checkbox" id="all"> показать все устройства, не только кнопки</label>
+      <button class="small" id="forget" disabled>Забыть сопряжения</button>
+    </div>
+    <p class="note">Пульт UlpanIR — в режиме «Bluetooth», селфи-кнопку — включить. Если пульт уже сопряжён с телефоном
+      или ноутбуком, выключите там Bluetooth: связь у HID-кнопки одна.</p>
+    <ul class="found" id="found"></ul>
+  </section>
+
+  <section>
+    <h2>3. Связь сейчас</h2>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section>
+    <div class="row">
+      <h2 style="margin:0;flex:1">Лог нажатий</h2>
+      <label class="mark">Метка <input type="text" id="mark" placeholder="например, 10 м"></label>
+      <label><input type="checkbox" id="hideRel" checked> скрывать «отпущена»</label>
+      <button class="small" id="csv">Скачать CSV</button>
+      <button class="small" id="clear">Очистить</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Время</th><th>Пульт</th><th>Кнопка</th><th>RSSI, дБм</th><th>Метка</th><th>Данные</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let port = null, writer = null;
+const slots = [null, null];  // { addr, name, rssi, last }
+let found = [];
+const log = [];  // { time, slot, who, key, rel, rssi, mark, data }
+
+// ---- расшифровка отчёта HID (клавиатура: 8 байт, «пульт ДУ» (consumer): 2 байта) ----
+const KEYS = { 0x28: 'Enter', 0x2c: 'Пробел', 0x4b: 'Page Up', 0x4e: 'Page Down', 0x4f: '→', 0x50: '←', 0x51: '↓', 0x52: '↑',
+  0x80: 'Громкость +', 0x81: 'Громкость −' };
+const CONSUMER = { 0xe9: 'Громкость +', 0xea: 'Громкость −', 0xe2: 'Без звука', 0xcd: 'Пауза/пуск', 0xb5: 'Следующий', 0xb6: 'Предыдущий', 0x40: 'Меню' };
+function decode(hex) {
+  const b = hex ? hex.split(' ').map((x) => parseInt(x, 16)) : [];
+  if (!b.length || b.every((x) => x === 0)) return { key: 'отпущена', rel: true };
+  if (b.length >= 8) { // клавиатура: модификаторы, 0, до 6 клавиш
+    const k = b.slice(2).filter(Boolean).map((c) => KEYS[c] ?? `клавиша 0x${c.toString(16)}`);
+    return { key: k.join(' + ') || `модификатор 0x${b[0].toString(16)}`, rel: false };
+  }
+  if (b.length === 2 || b.length === 3) { // consumer control: код 16 бит, младший байт первым
+    const u = b[0] | (b[1] << 8);
+    return { key: CONSUMER[u] ?? `код 0x${u.toString(16)}`, rel: false };
+  }
+  return { key: `0x${b.map((x) => x.toString(16).padStart(2, '0')).join('')}`, rel: false };
+}
+
+// ---- отрисовка ----
+const who = (s) => slots[s] ? (slots[s].name || slots[s].addr) : `пульт ${s + 1}`;
+function renderFound() {
+  const list = found.filter((f) => $('#all').checked || f.hid).sort((a, b) => b.rssi - a.rssi);
+  const up = (a) => slots.some((s) => s && s.addr === a);
+  $('#found').innerHTML = list.length ? list.map((f) => `<li>
+      <span class="nm">${esc(f.name || 'без имени')} ${f.hid ? '<span class="tag">кнопка</span>' : ''}<br><span class="ad">${esc(f.addr)}</span></span>
+      <span class="dbm">${f.rssi} дБм</span>
+      <button class="small" data-conn="${esc(f.addr)}" ${up(f.addr) || slots.every(Boolean) ? 'disabled' : ''}>${up(f.addr) ? 'Подключён' : 'Подключить'}</button>
+    </li>`).join('') : '';
+}
+function renderCards() {
+  $('#cards').innerHTML = slots.map((s, i) => !s ? `<div class="card empty">Пульт ${i + 1}: не подключён</div>` : `
+    <div class="card">
+      <div class="who s${i}">${esc(s.name || 'без имени')}</div><div class="ad">${esc(s.addr)}</div>
+      <div class="big">${s.rssi ?? '—'} <small>дБм</small></div>
+      <div class="bar"><i style="width:${Math.max(0, Math.min(100, ((s.rssi ?? -100) + 100) * 100 / 70))}%"></i></div>
+      <div class="last">${s.last ? `Последнее: ${esc(s.last)}` : 'Нажмите кнопку на пульте'}</div>
+      <button class="small" data-disc="${esc(s.addr)}">Отключить</button>
+    </div>`).join('');
+}
+function renderLog() {
+  const rows = log.filter((r) => !(r.rel && $('#hideRel').checked)).slice(-500).reverse();
+  $('#log').innerHTML = rows.map((r) => `<tr class="${r.rel ? 'rel' : ''}">
+      <td>${esc(r.time)}</td><td class="s${r.slot}">${esc(r.who)}</td><td>${esc(r.key)}</td>
+      <td class="num">${r.rssi}</td><td>${esc(r.mark)}</td><td class="raw">${esc(r.data)}</td></tr>`).join('');
+}
+const status = (t, cls = '') => { $('#portStatus').textContent = t; $('#portStatus').className = 'status ' + cls; };
+const ready = (on) => { $('#scan').disabled = $('#forget').disabled = !on; };
+
+// ---- события приёмника ----
+function onEvent(e) {
+  if (e.ev === 'hello') status(`Приёмник на связи, прошивка ${e.fw}`, 'ok'), ready(true);
+  else if (e.ev === 'found') { found = found.filter((f) => f.addr !== e.addr); found.push(e); renderFound(); }
+  else if (e.ev === 'scan_done') { $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound(); }
+  else if (e.ev === 'connecting') status(`Подключаю ${e.addr}…`);
+  else if (e.ev === 'connected') {
+    const f = found.find((x) => x.addr === e.addr);
+    slots[e.slot] = { addr: e.addr, name: e.name || f?.name || '', rssi: e.rssi, last: '' };
+    status(`Подключён: ${e.name || e.addr}`, 'ok'); renderCards(); renderFound();
+  } else if (e.ev === 'disconnected') { slots[e.slot] = null; status(`Отключился: ${e.addr}`); renderCards(); renderFound(); }
+  else if (e.ev === 'rssi') { if (slots[e.slot]) { slots[e.slot].rssi = e.rssi; renderCards(); } }
+  else if (e.ev === 'key') {
+    const d = decode(e.data), s = slots[e.slot];
+    if (s) { s.rssi = e.rssi; if (!d.rel) s.last = `${d.key}, ${e.rssi} дБм`; }
+    log.push({ time: new Date().toLocaleTimeString('ru-RU', { hour12: false }) + '.' + String(Date.now() % 1000).padStart(3, '0'),
+      slot: e.slot, who: who(e.slot), key: d.key, rel: d.rel, rssi: e.rssi, mark: $('#mark').value, data: e.data });
+    renderCards(); renderLog();
+  } else if (e.ev === 'forgot') status('Сопряжения забыты', 'ok');
+  else if (e.ev === 'error') { status(`${e.msg}${e.addr ? ` (${e.addr})` : ''}`, 'err'); $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound(); }
+}
+const send = async (line) => { if (writer) await writer.write(new TextEncoder().encode(line + '\n')); };
+
+async function openPort() {
+  try {
+    port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); // Espressif USB Serial/JTAG
+    await port.open({ baudRate: 115200 });
+  } catch (e) { status(`Не удалось открыть порт: ${e.message}`, 'err'); return; }
+  writer = port.writable.getWriter();
+  status('Порт открыт, жду приёмник…');
+  send('hello');
+  const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (line.startsWith('{')) { try { onEvent(JSON.parse(line)); } catch { /* не строка приёмника */ } }
+      }
+    }
+  } catch (e) { status(`Приёмник отключён: ${e.message}`, 'err'); }
+  ready(false); slots.fill(null); renderCards();
+}
+
+// ---- кнопки ----
+if (!('serial' in navigator)) { $('#noSerial').hidden = false; $('#port').disabled = true; }
+$('#port').addEventListener('click', openPort);
+$('#scan').addEventListener('click', () => { found = []; renderFound(); $('#scan').disabled = true; $('#scan').textContent = 'Ищу…'; send('scan 5'); });
+$('#forget').addEventListener('click', () => send('forget'));
+$('#all').addEventListener('change', renderFound);
+$('#hideRel').addEventListener('change', renderLog);
+$('#found').addEventListener('click', (e) => { const b = e.target.closest('[data-conn]'); if (b) { b.disabled = true; send('connect ' + b.dataset.conn); } });
+$('#cards').addEventListener('click', (e) => { const b = e.target.closest('[data-disc]'); if (b) send('disconnect ' + b.dataset.disc); });
+$('#clear').addEventListener('click', () => { log.length = 0; renderLog(); });
+$('#csv').addEventListener('click', () => {
+  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = ['время;пульт;кнопка;rssi_dbm;метка;данные', ...log.map((r) => [r.time, r.who, r.key, r.rssi, r.mark, r.data].map(q).join(';'))].join('\n');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })),
+    download: `ble-range-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv` });
+  a.click(); URL.revokeObjectURL(a.href);
+});
+renderCards();
+}
+</script>
+</body>
