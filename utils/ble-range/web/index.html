@@ -54,27 +54,24 @@
   tr.rel td { color: var(--steel); }
   .s0 { color: #1D5FD1; } .s1 { color: #B7491F; }
   /* «На весь экран»: сигнал пультов цифрами, видно издалека */
-  /* пульты строками одна над другой: подписи сбоку, цифры во всю ширину — так они крупнее всего */
-  #wall { position: fixed; inset: 0; z-index: 10; background: #0F1720; color: #fff; display: grid;
-    grid-auto-rows: 1fr; cursor: pointer; padding-bottom: 24px; }
+  /* пульты — столбцами рядом, подписи сверху, цифры во всю ширину столбца */
+  #wall { position: fixed; inset: 0; z-index: 10; background: #000; color: #fff; display: grid;
+    grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 6vw; /* зазор: с 30 м «63» и «87» не сливаются в «6387» */
+    cursor: pointer; padding-bottom: 24px; }
   #wall[hidden] { display: none; }
-  #wall .col { display: flex; align-items: center; justify-content: center; gap: 2vw; padding: 0 2vw;
-    border-top: 1px solid #2A3644; overflow: hidden; min-height: 0; }
-  #wall .col:first-child { border-top: 0; }
-  #wall .side { display: flex; flex-direction: column; gap: 6px; width: 14vw; flex: none; }
-  /* один пульт: подписи строкой сверху, цифры на весь экран */
-  #wall.one .col { flex-direction: column; gap: 1vh; }
-  #wall.one .side { flex-direction: row; gap: 3vw; width: auto; }
+  #wall:has(.col + .col) { background: linear-gradient(to right, #000 calc(50% - 4px), #555 0 calc(50% + 4px), #000 0); } /* линия между пультами */
+  #wall .col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh;
+    padding: 0; border-left: 0; overflow: hidden; min-width: 0; }
+  #wall .col:first-child { border-left: 0; }
+  #wall .side { display: flex; gap: 3vw; }
   #wall .nm { font: 500 clamp(14px, 2.4vh, 26px) var(--body); color: #AEB9C6; }
   /* Atkinson Hyperlegible — шрифт для плохого зрения: цифры не путаются издалека; запасной — Verdana.
-     Белый и жёлтый на чёрном — самый заметный контраст. Размер подбирает fitWall() под колонку. */
+     Белые на чёрном — самый заметный контраст. Размер подбирает fitWall() под колонку. */
   #wall .num { font-family: "Atkinson Hyperlegible", Verdana, sans-serif; font-weight: 700; font-size: 100px;
-    line-height: .74; letter-spacing: .03em; /* у цифр нет хвостов вниз: строка чуть выше самих цифр */ white-space: nowrap; font-variant-numeric: tabular-nums; }
+    line-height: .74; letter-spacing: 0; /* у цифр нет хвостов вниз: строка чуть выше самих цифр */ white-space: nowrap; font-variant-numeric: tabular-nums; }
   #wall .unit { font: 500 clamp(14px, 2.4vh, 26px) var(--body); color: #AEB9C6; }
   #wall .col.hit { background: #138A4A; } /* нажатие: вся колонка зелёная — видно с 30 м */
-  #wall .c0 .num { color: #fff; } #wall .c1 .num { color: #FFD60A; } /* пульт по цвету: имя с 30 м не прочесть */
-  #wall .col.hit .num { color: #fff; }
-  #wall .c1 .nm { color: #FFD60A; }
+  #wall .num { color: #fff; }
   #wall .lk { font: 500 clamp(14px, 2.4vh, 26px) var(--body); color: #AEB9C6; min-height: 1.3em; }
   #wall .hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: #5B6878; font-size: 14px; }
 </style>
@@ -184,7 +181,6 @@ function renderWall() {
   const w = $('#wall');
   if (w.hidden) return;
   const live = slots.map((s, i) => [s, i]).filter(([s]) => s);
-  w.classList.toggle('one', live.length < 2);
   w.innerHTML = (live.length ? live.map(([s, i]) => `
     <div class="col c${i}${Date.now() - hits[i] < 600 ? ' hit' : ''}">
       <div class="side"><div class="nm">${esc(s.name || 'Пульт ' + (i + 1))}</div><div class="unit">−дБм</div>
@@ -194,7 +190,7 @@ function renderWall() {
     + '<div class="hint">Клик или Esc — закрыть</div>';
   fitWall();
 }
-// Цифры — во всю строку пульта: размер по месту справа от подписей. Общий размер — по двум цифрам «88»
+// Цифры — во весь столбец пульта: размер по месту под подписями. Общий размер — по двум цифрам «88»
 // (сигнал почти всегда двузначный); трёхзначное «100» в своей колонке уменьшается, чтобы влезть.
 function fitWall() {
   const cols = [...document.querySelectorAll('#wall .col')];
