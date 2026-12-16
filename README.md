@@ -86,4 +86,4 @@ https://dontsovcmc.github.io/UlpanIR/
 
 ## Лицензия
 
-[MIT](LICENSE). Коды кнопок на странице взяты из Flipper-IRDB (CC0); код Flipper Zero (GPL-3.0) в проект не копировался.
+[MIT](LICENSE).
