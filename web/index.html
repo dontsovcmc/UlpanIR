@@ -10,7 +10,7 @@
 <style>
   :root {
     --paper: #EDF0F3; --panel: #FBFCFD; --ink: #0F1720; --steel: #5B6878; --hair: #CDD4DC; --well: #F2F5F8;
-    --ir: #F0284A; --ok: #0E8F64; --err: #C4213B; --busy: #B7791F;
+    --ir: #F0284A; --ir-rgb: 240,40,74; --ok: #0E8F64; --err: #C4213B; --busy: #B7791F;
     --display: "Unbounded", "IBM Plex Sans", system-ui, sans-serif;
     --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
@@ -21,7 +21,7 @@
   .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
   .bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
   .mark { font: 600 18px/1 var(--display); letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
-  .mark i { width: 10px; height: 10px; border-radius: 50%; background: var(--ir); box-shadow: 0 0 0 4px rgba(240,40,74,.15); }
+  .mark i { width: 10px; height: 10px; border-radius: 50%; background: var(--ir); box-shadow: 0 0 0 4px rgba(var(--ir-rgb),.15); }
 
   /* hero: the remote as a line drawing, in the middle */
   .hero { text-align: center; padding: 6px 0 32px; }
@@ -41,16 +41,16 @@
   .r-btn .ring { fill: none; stroke: var(--hair); stroke-width: 1.2; transition: stroke .2s; }
   .r-btn .key { fill: var(--well); stroke: var(--ink); stroke-width: 2; }
   .r-btn.on .ring, .r-btn:focus-visible .ring { stroke: var(--ir); stroke-width: 2; }
-  body:not(.connected) .r-btn.on .ring { stroke: var(--hair); stroke-width: 1.2; }
+  body:not(.live) .r-btn.on .ring { stroke: var(--hair); stroke-width: 1.2; }
   /* before connecting: both keys pulse, they are what the teacher presses first */
   .pulse { fill: none; stroke: var(--ir); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
-  body:not(.connected) .pulse { animation: press 1.6s ease-out infinite; }
+  body:not(.live) .pulse { animation: press 1.6s ease-out infinite; }
   @keyframes press { 0% { opacity: .9; transform: scale(.82); } 100% { opacity: 0; transform: scale(1.25); } }
   .co-line { fill: none; stroke: var(--steel); stroke-width: 1; }
   .co-dot { fill: var(--steel); }
   .co-t { font: 500 18px var(--body); fill: var(--ink); }
   .r-btn.on .co-line { stroke: var(--ir); } .r-btn.on .co-dot { fill: var(--ir); }
-  body:not(.connected) .co-a { display: none; }
+  body:not(.live) .co-a { display: none; }
   .ray { fill: none; stroke: var(--ir); stroke-width: 2.5; stroke-linecap: round; opacity: .3; }
   .emit .ray { animation: ray 1.1s ease-out both; }
   .emit .ray:nth-child(2) { animation-delay: .12s; } .emit .ray:nth-child(3) { animation-delay: .24s; }
@@ -80,15 +80,22 @@
   /* settings: one column, big button then small, as on the remote */
   .settings { position: relative; max-width: 720px; margin: 0 auto; padding: 8px 0 24px; }
   .panels { display: grid; gap: 20px; transition: opacity .25s, filter .25s; }
-  body:not(.connected) .panels { opacity: .38; filter: grayscale(1); pointer-events: none; user-select: none; }
-  .lock { position: absolute; z-index: 2; left: 50%; top: 150px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  body:not(.live) .panels { opacity: .38; filter: grayscale(1); pointer-events: none; user-select: none; }
+  .lock { position: absolute; z-index: 2; left: 50%; top: 150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .lock .pill { display: flex; align-items: center; gap: 12px;
     padding: 14px 22px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 500; white-space: nowrap; box-shadow: 0 10px 30px rgba(15,23,32,.18); }
   .lock svg { width: 18px; height: 18px; }
-  body.connected .lock { display: none; }
+  .lock button.link { padding: 6px 12px; border-radius: 999px; background: var(--panel); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  body.live .lock { display: none; }
+  /* looking around without the remote: everything can be tried, nothing is saved */
+  .preview-bar { display: none; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 16px; padding: 12px 18px; border: 1px dashed var(--steel);
+    border-radius: 14px; background: var(--panel); color: var(--steel); font-size: 15px; }
+  body.browsing:not(.connected) .preview-bar { display: flex; }
+  .preview-bar button.link { margin-left: auto; }
 
   .panel { border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 20px 24px 24px; min-width: 0; margin: 0; transition: border-color .2s, box-shadow .2s; }
-  .panel.on { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(240,40,74,.12); }
-  body:not(.connected) .panel.on { border-color: var(--hair); box-shadow: none; }
+  .panel.on { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(var(--ir-rgb),.12); }
+  body:not(.live) .panel.on { border-color: var(--hair); box-shadow: none; }
   .panel legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; display: flex; align-items: center; gap: 14px; }
   .panel > :not(legend) { clear: both; }
   .glyph { width: 30px; height: 38px; flex: none; }
@@ -102,7 +109,7 @@
   .modes-t { grid-column: 1 / -1; margin: 0 0 -4px 4px; font: 500 18px/1.2 var(--display); letter-spacing: -.01em; }
   .mode { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; padding: 16px 18px; border: 1px solid var(--hair);
     border-radius: 18px; background: var(--panel); cursor: pointer; transition: border-color .2s, box-shadow .2s; }
-  .mode:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(240,40,74,.12); }
+  .mode:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(var(--ir-rgb),.12); }
   .mode:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
   .mode input { position: absolute; opacity: 0; pointer-events: none; }
   .mode .ico { width: 44px; height: 44px; }
@@ -110,6 +117,8 @@
   .mode b { display: block; font-weight: 600; font-size: 16px; }
   .mode small { display: block; color: var(--steel); font-size: 14px; line-height: 1.35; }
   body.ble .ir-only, body:not(.ble) .ble-only { display: none !important; }
+  /* Bluetooth mode: the accent turns blue — the whole page says which mode the remote is in */
+  body.ble { --ir: #1E6FEB; --ir-rgb: 30,111,235; }
   body.ble #rays { display: none; }
   .howto { border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 20px 24px 22px; }
   .howto h2 { font: 500 18px/1.2 var(--display); letter-spacing: -.01em; margin: 0 0 14px; }
@@ -136,7 +145,7 @@
   .scope { margin: 12px 0 0; border-radius: 12px; background: var(--well); border: 1px solid var(--hair); overflow: hidden; }
   .scope svg { display: block; width: 100%; height: 56px; }
   .scope .grid line { stroke: rgba(91,104,120,.14); stroke-width: 1; }
-  .scope .mk { fill: rgba(240,40,74,.16); }
+  .scope .mk { fill: rgba(var(--ir-rgb),.16); }
   .scope .tr { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .scope .flat { stroke: var(--hair); stroke-width: 1.4; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
   .note { font-size: 14px; color: var(--steel); margin: 12px 0 0; }
@@ -232,9 +241,9 @@
     .legend-t { font-size: 16px; }
     .panel legend { flex-wrap: wrap; }
     button.send { margin-left: 44px; }
-    .lock { white-space: normal; width: 86%; border-radius: 18px; }
+    .lock { width: 86%; } .lock .pill { white-space: normal; border-radius: 18px; }
   }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.connected) .pulse { opacity: .6; } .sendpulse.go i:first-child { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.live) .pulse { opacity: .6; } .sendpulse.go i:first-child { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -303,7 +312,11 @@
   <div class="alert" id="oldFw" hidden></div>
 
   <form id="form" class="settings">
-    <div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="locked"></span></div>
+    <div class="lock">
+      <div class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="locked"></span></div>
+      <button type="button" class="link" id="previewOpen" data-i18n="previewOpen"></button>
+    </div>
+    <div class="preview-bar"><span data-i18n="previewBar"></span><button type="button" class="link" id="previewEnd" data-i18n="previewEnd"></button></div>
     <fieldset class="panels" id="panels" disabled>
       <div class="modes" role="radiogroup" aria-labelledby="modeTitle">
         <p class="modes-t" id="modeTitle" data-i18n="modeTitle">Remote mode</p>
@@ -613,11 +626,11 @@ function preview() {
       protocol: info.name, khz: (info.carrierHz / 1000).toLocaleString(lang), hold: tr('hold_' + info.hold),
       period: info.periodMs, min: info.minFrames,
     });
-    const ok = connected && c.assigned && info && Number.isInteger(c.address) && Number.isInteger(c.command) && !(err && err.params?.button === k.toUpperCase());
+    const ok = live() && c.assigned && info && Number.isInteger(c.address) && Number.isInteger(c.command) && !(err && err.params?.button === k.toUpperCase());
     scope(f.querySelector('[data-scope]'), c, ok);
     // the drawing says what the button does, and nothing before the remote is connected
     const act = sel(k, 'action');
-    $(`[data-co-title=${k}]`).textContent = !connected ? '' : s.mode === MODE.BLE ? keyName(c.key, true)
+    $(`[data-co-title=${k}]`).textContent = !live() ? '' : s.mode === MODE.BLE ? keyName(c.key, true)
       : !c.assigned ? tr('notAssignedPreview') : act.options[act.selectedIndex]?.text ?? '';
   }
   $('#block').textContent = err ? errText(err) : hex(encodeBlock(s));
@@ -640,7 +653,7 @@ form.addEventListener('input', (e) => {
 function focusKey(k, scroll) {
   document.querySelectorAll('.r-btn').forEach((g) => g.classList.toggle('on', g.dataset.key === k));
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.btn === k));
-  if (scroll && connected) panelOf(k).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (scroll && live()) panelOf(k).scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 document.querySelectorAll('.r-btn').forEach((g) => {
   g.addEventListener('click', () => focusKey(g.dataset.key, true));
@@ -751,6 +764,18 @@ for (const k of ['a', 'b']) {
 
 // ---- Bluetooth ----
 let device = null, ch = {}, queue = Promise.resolve(), connected = false;
+// browsing: "Look around without the remote" — the form can be tried, nothing is sent; ends on connect or disconnect.
+let browsing = false;
+const live = () => connected || browsing;
+function setBrowsing(on) {
+  browsing = on && !connected;
+  document.body.classList.toggle('browsing', browsing);
+  document.body.classList.toggle('live', live());
+  refreshButtons();
+  preview();
+}
+$('#previewOpen').addEventListener('click', () => setBrowsing(true));
+$('#previewEnd').addEventListener('click', () => setBrowsing(false));
 // oldFw: the remote answered a settings block of firmware before 0.6.0 — only the update is offered.
 // pairedKind: the device kind saved in the remote now (null before connecting); bondErased: a save in this
 // connection changed it, so the remote has forgotten its laptop or phone (docs/ble_protocol.md).
@@ -783,7 +808,10 @@ async function save() {
 
 function setConnected(on) {
   connected = on;
+  browsing = false; // connecting ends the preview, the form shows the remote; disconnecting locks the form again
+  document.body.classList.remove('browsing');
   document.body.classList.toggle('connected', on);
+  document.body.classList.toggle('live', on);
   if (!on) {
     clearTimeout(saveTimer); deviceState = null; remote = null; plan = null;
     oldFw = false; pairedKind = null; bondErased = false;
@@ -795,7 +823,9 @@ function setConnected(on) {
 // While the firmware goes to the remote, nothing else is sent (Disconnect stays: it stops the update).
 function refreshButtons() {
   $('#connect').disabled = !!problem;
-  $('#panels').disabled = !connected || updating;
+  $('#panels').disabled = !live() || updating;
+  // these need the remote itself: the check sends a code, the model finder sends codes
+  form.querySelectorAll('[data-test], [data-find]').forEach((b) => { b.disabled = !connected; });
   $('#fwUpdate').disabled = !connected || updating || !ch.ota || plan?.state !== 'available';
 }
 
