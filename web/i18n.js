@@ -118,7 +118,7 @@ export const STRINGS = {
     keyCapNext: 'right arrow →', // the keyboard key the remote presses, shown in the list after the action
     keyCapPrev: 'left arrow ←',
     keyCapShutter: 'volume up +',
-    bleTitle: 'How to connect the remote to a laptop or phone',
+    bleTitle: 'Connecting the Bluetooth button to a laptop or phone',
     bleStep1: 'Press “Disconnect” at the top of this page.',
     bleStep2: 'Press any button of the remote: the light blinks slowly.',
     bleStep3: 'On the laptop or phone open the Bluetooth settings and choose “{name}”.',
@@ -262,7 +262,7 @@ export const STRINGS = {
     keyCapNext: 'стрелка вправо →', // клавиша, которую нажимает пульт, — в списке после действия
     keyCapPrev: 'стрелка влево ←',
     keyCapShutter: 'громкость +',
-    bleTitle: 'Как подключить пульт к ноутбуку или телефону',
+    bleTitle: 'Подключение Bluetooth-кнопки к ноутбуку или телефону',
     bleStep1: 'Нажмите «Отключить» вверху этой страницы.',
     bleStep2: 'Нажмите любую кнопку пульта — огонёк будет медленно мигать.',
     bleStep3: 'На ноутбуке или телефоне откройте настройки Bluetooth и выберите «{name}».',
