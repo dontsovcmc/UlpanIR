@@ -121,15 +121,15 @@ void cmd_scan(int seconds) {
 }
 
 void cmd_connect(const String &addr) {
-  if (slot_by_addr(addr) >= 0) return error("уже подключён", addr);
+  if (slot_by_addr(addr) >= 0) return error("уже подключено", addr);
   int i = -1;
   for (int k = 0; k < SLOTS && i < 0; k++)
     if (!slots[k].up) i = k;
-  if (i < 0) return error("уже подключены два устройства — сначала отключите одно", addr);
+  if (i < 0) return error("подключить можно только два — сначала отключите одно", addr);
   const Found *f = nullptr;
   for (int k = 0; k < found_n && !f; k++)
     if (found[k].addr.equalsIgnoreCase(addr)) f = &found[k];
-  if (!f) return error("нет в последнем поиске — найдите заново", addr);
+  if (!f) return error("пропало из списка — нажмите «Найти» ещё раз", addr);
 
   Slot &s = slots[i];
   if (!s.client) {
@@ -138,16 +138,16 @@ void cmd_connect(const String &addr) {
   }
   Serial.printf("{\"ev\":\"connecting\",\"slot\":%d,\"addr\":%s}\n", i, jstr(addr).c_str());
   s.lost = false;
-  if (!s.client->connect(BLEAddress(f->addr, f->type), f->type, CONNECT_MS)) return error("не подключился", addr);
+  if (!s.client->connect(BLEAddress(f->addr, f->type), f->type, CONNECT_MS)) return error("не подключилось: проверьте, что кнопка включена и рядом, а на телефоне, с которым она сопряжена, выключен Bluetooth", addr);
   // HID отдаёт нажатия только по шифрованной связи: сопряжение «Just Works», ключи — в NVS
   if (!s.client->secureConnection()) {
     s.client->disconnect();
-    return error("сопряжение не прошло — нажмите «Забыть сопряжения» и подключите заново", addr);
+    return error("сопряжение не прошло: нажмите «Забыть сопряжения» и подключите заново. Не поможет — сбросьте сопряжения на самой кнопке", addr);
   }
   BLERemoteService *svc = s.client->getService(HID_SERVICE);
   if (!svc) {
     s.client->disconnect();
-    return error("нет сервиса HID — это не кнопка-клавиатура", addr);
+    return error("это не кнопка: устройство не умеет присылать нажатия", addr);
   }
   int n = 0;
   for (auto &kv : *svc->getCharacteristicsByHandle()) {
@@ -159,7 +159,7 @@ void cmd_connect(const String &addr) {
   }
   if (n == 0) {
     s.client->disconnect();
-    return error("в HID нет отчётов с уведомлениями", addr);
+    return error("кнопка не присылает нажатия — такую модель приёмник не поддерживает", addr);
   }
   s.addr = f->addr;
   s.name = f->name;
@@ -170,7 +170,7 @@ void cmd_connect(const String &addr) {
 
 void cmd_disconnect(const String &addr) {
   int i = slot_by_addr(addr);
-  if (i < 0) return error("не подключён", addr);
+  if (i < 0) return error("уже отключено", addr);
   slots[i].client->disconnect();  // событие disconnected придёт из loop()
 }
 
@@ -192,7 +192,7 @@ void command(String line) {
   else if (cmd == "connect") cmd_connect(arg);
   else if (cmd == "disconnect") cmd_disconnect(arg);
   else if (cmd == "forget") cmd_forget();
-  else if (cmd.length()) error("неизвестная команда: " + cmd);
+  else if (cmd.length()) error("приёмник не понял команду «" + cmd + "»: страница новее прошивки — прошейте приёмник заново");
 }
 
 }  // namespace

@@ -77,6 +77,7 @@
     </div>
     <p class="note">Пульт UlpanIR — в режиме «Bluetooth», селфи-кнопку — включить. Если пульт уже сопряжён с телефоном
       или ноутбуком, выключите там Bluetooth: связь у HID-кнопки одна.</p>
+    <p class="status" id="devStatus" hidden></p>
     <ul class="found" id="found"></ul>
   </section>
 
@@ -156,20 +157,27 @@ function renderLog() {
       <td>${esc(r.time)}</td><td class="s${r.slot}">${esc(r.who)}</td><td>${esc(r.key)}</td>
       <td class="num">${r.rssi}</td><td>${esc(r.mark)}</td><td class="raw">${esc(r.data)}</td></tr>`).join('');
 }
+const nameOf = (a) => slots.find((s) => s && s.addr === a)?.name || found.find((f) => f.addr === a)?.name || a;
+const dev = (t, cls = '') => { const p = $('#devStatus'); p.hidden = false; p.textContent = t; p.className = 'status ' + cls; };
 const status = (t, cls = '') => { $('#portStatus').textContent = t; $('#portStatus').className = 'status ' + cls; };
 const ready = (on) => { $('#scan').disabled = $('#forget').disabled = !on; };
 
 // ---- события приёмника ----
 function onEvent(e) {
-  if (e.ev === 'hello') status(`Приёмник на связи, прошивка ${e.fw}`, 'ok'), ready(true);
+  if (e.ev === 'hello') { clearTimeout(helloTimer); status(`Приёмник на связи (прошивка ${e.fw})`, 'ok'); ready(true); $('#port').textContent = 'Приёмник подключён'; }
   else if (e.ev === 'found') { found = found.filter((f) => f.addr !== e.addr); found.push(e); renderFound(); }
-  else if (e.ev === 'scan_done') { $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound(); }
-  else if (e.ev === 'connecting') status(`Подключаю ${e.addr}…`);
+  else if (e.ev === 'scan_done') {
+    $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound();
+    const hid = found.filter((f) => f.hid).length;
+    if (!found.length) dev('Вокруг ничего не нашлось. Поднесите пульт ближе к приёмнику и нажмите «Найти» ещё раз.', 'err');
+    else if (!hid && !$('#all').checked) dev(`Кнопок не нашлось (других устройств — ${found.length}). Включите селфи-кнопку или переведите пульт UlpanIR в режим «Bluetooth». Если кнопка сопряжена с телефоном, выключите на нём Bluetooth. Потом снова «Найти».`, 'err');
+  }
+  else if (e.ev === 'connecting') dev(`Подключаю ${nameOf(e.addr)}… до 10 секунд`);
   else if (e.ev === 'connected') {
     const f = found.find((x) => x.addr === e.addr);
     slots[e.slot] = { addr: e.addr, name: e.name || f?.name || '', rssi: e.rssi, last: '' };
-    status(`Подключён: ${e.name || e.addr}`, 'ok'); renderCards(); renderFound();
-  } else if (e.ev === 'disconnected') { slots[e.slot] = null; status(`Отключился: ${e.addr}`); renderCards(); renderFound(); }
+    dev(`Подключено: ${nameOf(e.addr)}. Нажмите кнопку на пульте — нажатие появится в логе.`, 'ok'); renderCards(); renderFound();
+  } else if (e.ev === 'disconnected') { const n = nameOf(e.addr); slots[e.slot] = null; dev(`Связь с «${n}» пропала: пульт выключился, уснул или ушёл слишком далеко. Найдите и подключите заново.`); renderCards(); renderFound(); }
   else if (e.ev === 'rssi') { if (slots[e.slot]) { slots[e.slot].rssi = e.rssi; renderCards(); } }
   else if (e.ev === 'key') {
     const d = decode(e.data), s = slots[e.slot];
@@ -177,19 +185,35 @@ function onEvent(e) {
     log.push({ time: new Date().toLocaleTimeString('ru-RU', { hour12: false }) + '.' + String(Date.now() % 1000).padStart(3, '0'),
       slot: e.slot, who: who(e.slot), key: d.key, rel: d.rel, rssi: e.rssi, mark: $('#mark').value, data: e.data });
     renderCards(); renderLog();
-  } else if (e.ev === 'forgot') status('Сопряжения забыты', 'ok');
-  else if (e.ev === 'error') { status(`${e.msg}${e.addr ? ` (${e.addr})` : ''}`, 'err'); $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound(); }
+  } else if (e.ev === 'forgot') dev('Сопряжения забыты. Подключите пульты заново.', 'ok');
+  else if (e.ev === 'error') { dev(e.addr ? `«${nameOf(e.addr)}»: ${e.msg}` : e.msg, 'err'); $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound(); }
 }
-const send = async (line) => { if (writer) await writer.write(new TextEncoder().encode(line + '\n')); };
+const send = async (line) => {
+  if (!writer) return status('Сначала подключите приёмник (кнопка выше).', 'err');
+  try { await writer.write(new TextEncoder().encode(line + '\n')); } catch (e) { status(portError(e, false), 'err'); }
+};
 
+// Ошибки Web Serial — по имени (DOMException.name), текст браузера человеку не показываем
+function portError(e, opening) {
+  if (e.name === 'NotFoundError') return 'Порт не выбран. Если в списке было пусто — вставьте ESP32-C6 в USB (кабелем, который передаёт данные, а не только заряжает) и нажмите «Подключить приёмник» ещё раз.';
+  if (e.name === 'SecurityError') return 'Браузер не разрешил доступ к USB. Откройте страницу по адресу http://localhost:8001/ (make serve) в Chrome или Edge.';
+  if (e.name === 'InvalidStateError') return 'Приёмник уже подключён на этой странице.';
+  if (opening) return 'Порт занят другой программой: закройте монитор порта (PlatformIO, Arduino), другую вкладку с этой страницей или скрипт, и нажмите «Подключить приёмник» ещё раз.';
+  return 'Приёмник отключился от USB. Вставьте его и нажмите «Подключить приёмник».';
+}
+let helloTimer = 0;
 async function openPort() {
   try {
     port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); // Espressif USB Serial/JTAG
+  } catch (e) { status(portError(e, true), 'err'); return; }
+  try {
     await port.open({ baudRate: 115200 });
-  } catch (e) { status(`Не удалось открыть порт: ${e.message}`, 'err'); return; }
+  } catch (e) { status(portError(e, true), 'err'); return; }
   writer = port.writable.getWriter();
-  status('Порт открыт, жду приёмник…');
+  $('#port').disabled = true;
+  status('Порт открыт, жду ответа приёмника…');
   send('hello');
+  helloTimer = setTimeout(() => status('Приёмник молчит. Похоже, на ESP32-C6 другая прошивка: прошейте её командой make -C utils/ble-range flash и подключите заново.', 'err'), 3000);
   const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   try {
@@ -203,14 +227,18 @@ async function openPort() {
         if (line.startsWith('{')) { try { onEvent(JSON.parse(line)); } catch { /* не строка приёмника */ } }
       }
     }
-  } catch (e) { status(`Приёмник отключён: ${e.message}`, 'err'); }
-  ready(false); slots.fill(null); renderCards();
+  } catch (e) { status(portError(e, false), 'err'); }
+  clearTimeout(helloTimer);
+  try { writer.releaseLock(); await port.close(); } catch { /* порт уже пропал */ }
+  writer = null; port = null;
+  $('#port').disabled = false; $('#port').textContent = 'Подключить приёмник (USB)';
+  ready(false); slots.fill(null); renderCards(); renderFound();
 }
 
 // ---- кнопки ----
 if (!('serial' in navigator)) { $('#noSerial').hidden = false; $('#port').disabled = true; }
 $('#port').addEventListener('click', openPort);
-$('#scan').addEventListener('click', () => { found = []; renderFound(); $('#scan').disabled = true; $('#scan').textContent = 'Ищу…'; send('scan 5'); });
+$('#scan').addEventListener('click', () => { found = []; $('#devStatus').hidden = true; renderFound(); $('#scan').disabled = true; $('#scan').textContent = 'Ищу…'; send('scan 5'); });
 $('#forget').addEventListener('click', () => send('forget'));
 $('#all').addEventListener('change', renderFound);
 $('#hideRel').addEventListener('change', renderLog);
