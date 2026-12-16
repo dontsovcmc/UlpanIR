@@ -176,6 +176,17 @@
   #finder .fmode select { flex: 1; min-width: 0; }
   #finder .fvar { font-weight: 600; margin: 0 0 4px; }
   #finder .dlg-row { flex-wrap: wrap; margin-top: 12px; }
+  /* «Send»: an IR pulse to the left of the button each time the remote sends */
+  #finder .dlg-row.send { align-items: center; flex-wrap: nowrap; }
+  .sendpulse { position: relative; flex: none; width: 40px; height: 40px; }
+  .sendpulse i { position: absolute; inset: 0; margin: auto; border-radius: 50%; opacity: 0; }
+  .sendpulse i:first-child { width: 12px; height: 12px; background: var(--ir); }
+  .sendpulse i + i { width: 40px; height: 40px; border: 2px solid var(--ir); }
+  .sendpulse.go i:first-child { animation: sp-dot .9s ease-out; }
+  .sendpulse.go i:nth-child(2) { animation: sp-ring .9s ease-out; }
+  .sendpulse.go i:nth-child(3) { animation: sp-ring .9s ease-out .25s; }
+  @keyframes sp-dot { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes sp-ring { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(1); } }
   .alert { max-width: 720px; margin: 0 auto 16px; border: 1px solid #E9C88A; background: #FFF1D6; border-radius: 14px; padding: 14px 18px; font-size: 15px; }
   [hidden] { display: none !important; }
 
@@ -192,7 +203,7 @@
     button.send { margin-left: 44px; }
     .lock { white-space: normal; width: 86%; border-radius: 18px; }
   }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.connected) .pulse { opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.connected) .pulse { opacity: .6; } .sendpulse.go i:first-child { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -337,7 +348,7 @@
   <div class="models3" id="finderModels"></div>
   <div id="finderRun">
     <p class="note" id="finderHint" hidden></p>
-    <div class="dlg-row"><button class="primary" id="finderSend"></button></div>
+    <div class="dlg-row send"><span class="sendpulse" id="finderPulse" aria-hidden="true"><i></i><i></i><i></i></span><button class="primary" id="finderSend"></button></div>
     <div id="finderAsk" hidden>
       <p id="finderQuestion"></p>
       <div class="dlg-row"><button class="primary" id="finderYes"></button><button id="finderNo"></button></div>
@@ -762,7 +773,7 @@ function renderFinder() {
     : F.mode === 'blank' && how !== 'blank' ? tr('finderNoBlank') : '';
   $('#finderHint').textContent = hint;
   $('#finderHint').hidden = !hint;
-  $('#finderSend').textContent = tr(F.sent ? 'finderResend' : 'finderSend');
+  $('#finderSend').textContent = tr('finderSend');
   $('#finderSend').disabled = F.busy;
   $('#finderAsk').hidden = !F.sent;
   $('#finderQuestion').textContent = tr(FINDER_TEXT[how][0]);
@@ -786,6 +797,8 @@ async function finderSend() { // the variant's code from the remote, not saved (
     await gatt(() => ch.test.writeValueWithResponse(testPayload(0, s)));
     F.sent = true;
     emit();
+    const p = $('#finderPulse'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); // restart on every press
+    clearTimeout(p.timer); p.timer = setTimeout(() => p.classList.remove('go'), 1200);
     return true;
   } catch (e) { status('deviceRejected', 'err', { error: e?.message ?? e }); return false; }
   finally { F.busy = false; renderFinder(); }
