@@ -4,7 +4,6 @@
 #                                (also boot.bin, remote-A.bin, remote-B.bin; layout in src/slot.h)
 #   make BOARD=weact APP=blink
 #   make LOG=0                -> without the UART log (src/log.h)
-#   make TEST_CODES=1          -> clean chip uses test codes 0x32/0x02, 0x32/0x03 (IR checks before BLE)
 #   make test                 -> host unit tests (no hardware)
 #   make release              -> build/release/: slot images, full image, .sha256, latest.json (tools/release.py)
 #   make web-fw               -> release files copied to ../web/fw/ to try the update page locally
@@ -19,7 +18,6 @@ WCHISP    ?= $(HOME)/tools/bin/wchisp-macos-arm64/wchisp
 WLINK     ?= $(HOME)/tools/bin/wlink-macos-arm64/wlink
 BOARD     ?= ulpanir
 APP       ?= remote
-TEST_CODES ?= 0
 LOG       ?= 1
 
 CC      = $(TOOLCHAIN)gcc
@@ -27,7 +25,7 @@ OBJCOPY = $(TOOLCHAIN)objcopy
 SIZE    = $(TOOLCHAIN)size
 
 SDK = vendor/ch592
-BUILD = build/$(BOARD)$(if $(filter 1,$(TEST_CODES)),-testcodes)$(if $(filter 0,$(LOG)),-nolog)
+BUILD = build/$(BOARD)$(if $(filter 0,$(LOG)),-nolog)
 LOG_DEF = $(if $(filter 1,$(LOG)),-DDEBUG=Debug_UART1)   # printf -> UART1 TX (PA9), src/log.h
 BOARD_DEF = $(if $(filter ulpanir,$(BOARD)),BOARD_ULPANIR,$(if $(filter weact,$(BOARD)),BOARD_WEACT,$(error BOARD must be ulpanir or weact)))
 
@@ -39,7 +37,7 @@ BLE_DEFS = -DBLE_SNV=0 -DCLK_OSC32K=1 -DBLE_BUFF_MAX_LEN=251
 
 ARCH    = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -mno-save-restore
 CFLAGS  = $(ARCH) -Os -std=gnu11 -Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections -fno-common \
-          -D$(BOARD_DEF) -DTEST_CODES=$(TEST_CODES) $(LOG_DEF) -DINT_SOFT $(BLE_DEFS) -Isrc -I$(SDK)/StdPeriphDriver/inc -I$(SDK)/RVMSIS $(BLE_INC)
+          -D$(BOARD_DEF) $(LOG_DEF) -DINT_SOFT $(BLE_DEFS) -Isrc -I$(SDK)/StdPeriphDriver/inc -I$(SDK)/RVMSIS $(BLE_INC)
 SDKFLAGS = $(ARCH) -Os -std=gnu11 -w -ffunction-sections -fdata-sections -fno-common -DINT_SOFT $(LOG_DEF) $(BLE_DEFS) \
           -I$(SDK)/StdPeriphDriver/inc -I$(SDK)/RVMSIS $(BLE_INC)
 LDFLAGS = $(ARCH) -nostartfiles -Wl,--gc-sections --specs=nano.specs --specs=nosys.specs -L$(SDK)/StdPeriphDriver \
@@ -140,7 +138,7 @@ test:
 # VERSION (optional) must match src/config.h; NOTES (optional) is a file with the release notes.
 RELEASE_DIR = build/release
 release:
-	$(MAKE) BOARD=ulpanir APP=remote TEST_CODES=0 LOG=1 all
+	$(MAKE) BOARD=ulpanir APP=remote LOG=1 all
 	rm -rf $(RELEASE_DIR)
 	python3 tools/release.py --build build/ulpanir --out $(RELEASE_DIR) $(if $(VERSION),--version $(VERSION)) \
 	  $(if $(NOTES),--notes $(NOTES))
