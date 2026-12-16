@@ -206,14 +206,31 @@
   .findrow { padding: 0 0 9px 238px; margin-top: -4px; }
   .models3 { display: grid; grid-auto-flow: column; column-gap: 12px; font-size: 13px; line-height: 1.6; color: var(--steel); }
   .models3.under { padding: 0 0 6px 238px; margin-top: -2px; }
-  #finder .models3 { max-height: 250px; overflow-y: auto; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--well); }
   button.link { height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--steel); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   button.link:hover:not(:disabled) { background: none; color: var(--ink); }
-  #finder { max-width: 460px; }
+  /* one size for every step: the window does not jump (owner, 16.12.2026); the picture takes what is left */
+  #finder { width: min(460px, calc(100vw - 32px)); max-width: none; height: min(640px, calc(100dvh - 32px)); }
+  #finder[open] { display: flex; flex-direction: column; }
+  #finderPrep, #finderRun, #finderEnd { display: flex; flex-direction: column; flex: none; }
+  #finderPrep[hidden], #finderRun[hidden], #finderEnd[hidden] { display: none; }
+  #finderPic { flex: 1 1 0; min-height: 90px; width: 100%; margin: 4px 0; }
+  #finderAsk { margin-top: auto; }
+  #finderAsk.wait { visibility: hidden; } /* the place is kept until the first code is sent */
+  .fp-shell { fill: #fff; stroke: var(--ink); stroke-width: 3; }
+  .fp-bevel { fill: none; stroke: var(--hair); stroke-width: 2; }
+  .fp-key { fill: var(--well); stroke: var(--ink); stroke-width: 3; }
+  .fp-key.on { fill: rgba(var(--ir-rgb), .14); stroke: var(--ir); stroke-width: 5; }
+  .fp-arrow { fill: none; stroke: var(--ir); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+  .fp-arrow[hidden] { display: none; }
+  .fp-ray { fill: none; stroke: var(--ir); stroke-width: 5; stroke-linecap: round; opacity: 0; }
+  #finderPic.go .fp-ray { animation: ray 1.1s ease-out both; }
+  #finderPic.go .fp-ray:nth-of-type(2) { animation-delay: .12s; } #finderPic.go .fp-ray:nth-of-type(3) { animation-delay: .24s; }
+  #finderPic.go .fp-key.on { animation: hit .45s ease-out; transform-box: fill-box; transform-origin: center; }
   #finder ol { margin: 0 0 14px; padding-left: 20px; }
   #finder ol li { margin: 4px 0; }
   #finder .fmode { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; white-space: nowrap; }
-  #finder .fmode select { flex: 1; min-width: 0; }
+  #finder .fmode { flex-wrap: wrap; }
+  #finder .fmode select { flex: 1; min-width: 10em; }
   #finder .fvar { font-weight: 600; margin: 0 0 4px; }
   #finder .dlg-row { flex-wrap: wrap; margin-top: 12px; }
   #finderClose { margin-left: auto; } /* «Done» at the right edge; «Yes» and «No» side by side */
@@ -223,18 +240,7 @@
   .xclose:hover { background: var(--well); color: var(--ink); }
   .xclose svg { width: 22px; height: 22px; }
   #finderYes, #finderNo { min-width: 150px; height: 54px; font-size: 18px; font-weight: 600; }
-  /* «Press the button on the remote»: an IR pulse to the right each time the remote sends */
-  #finder .dlg-row.send { align-items: center; flex-wrap: nowrap; }
-  #finder .fpress { margin: 0; font-weight: 600; }
-  .sendpulse { position: relative; flex: none; width: 40px; height: 40px; }
-  .sendpulse i { position: absolute; inset: 0; margin: auto; border-radius: 50%; opacity: 0; }
-  .sendpulse i:first-child { width: 14px; height: 14px; background: var(--ir); opacity: .35; } /* always there; lights up on send */
-  .sendpulse i + i { width: 40px; height: 40px; border: 2px solid var(--ir); }
-  .sendpulse.go i:first-child { animation: sp-dot .9s ease-out; }
-  .sendpulse.go i:nth-child(2) { animation: sp-ring .9s ease-out; }
-  .sendpulse.go i:nth-child(3) { animation: sp-ring .9s ease-out .25s; }
-  @keyframes sp-dot { 0%, 60% { opacity: 1; } 100% { opacity: .35; } }
-  @keyframes sp-ring { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(1); } }
+  #finder .fpress { margin: 4px 0 0; font-weight: 600; }
   .alert { max-width: 720px; margin: 0 auto 16px; border: 1px solid #E9C88A; background: #FFF1D6; border-radius: 14px; padding: 14px 18px; font-size: 15px; }
   [hidden] { display: none !important; }
 
@@ -253,7 +259,7 @@
     button.send { margin-left: 44px; }
     .lock { width: 86%; } .lock .pill { white-space: normal; border-radius: 18px; }
   }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.live) .pulse { opacity: .6; } .sendpulse.go i:first-child { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.live) .pulse { opacity: .6; } }
 </style>
 </head>
 <body>
@@ -423,20 +429,30 @@
   <div id="finderPrep"><!-- once, before the first code: get ready and pick the button to try -->
     <ol><li data-i18n="finderStep1"></li><li id="finderStep2"></li></ol>
     <label class="fmode"><span data-i18n="finderCheckWith"></span> <select id="finderMode"></select></label>
-    <div class="dlg-row"><button class="primary" id="finderStart" data-i18n="finderStart"></button></div>
   </div>
   <p class="fvar" id="finderVariant"></p>
-  <div class="models3" id="finderModels"></div>
+  <!-- the remote, the button to press and an arrow to it; rays and a press each time the code goes out -->
+  <svg id="finderPic" viewBox="290 20 400 440" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path class="fp-shell" d="M420 380 L423 428 Q425 446 443 446 L457 446 Q475 446 477 428 L480 380 Z"/>
+    <path class="fp-shell" d="M450 74 C560 74 588 140 588 220 C588 312 536 396 450 396 C364 396 312 312 312 220 C312 140 340 74 450 74 Z"/>
+    <path class="fp-bevel" d="M450 85 C551 85 577 146 577 220 C577 305 529 385 450 385 C371 385 323 305 323 220 C323 146 349 85 450 85 Z"/>
+    <path class="fp-ray" d="M432 60 q18 -12 36 0"/><path class="fp-ray" d="M422 46 q28 -20 56 0"/><path class="fp-ray" d="M412 32 q38 -28 76 0"/>
+    <circle class="fp-key" data-fkey="a" cx="450" cy="200" r="61"/>
+    <circle class="fp-key" data-fkey="b" cx="450" cy="318" r="39"/>
+    <path class="fp-arrow" data-farrow="a" d="M680 200 H532 M560 176 L532 200 L560 224"/>
+    <path class="fp-arrow" data-farrow="b" d="M680 318 H510 M538 294 L510 318 L538 342"/>
+  </svg>
   <div id="finderRun">
     <p class="note" id="finderHint" hidden></p>
-    <div class="dlg-row send"><p class="fpress" id="finderPress"></p><span class="sendpulse" id="finderPulse" aria-hidden="true"><i></i><i></i><i></i></span></div>
-    <div id="finderAsk" hidden>
-      <p id="finderQuestion"></p>
-      <div class="dlg-row"><button class="primary" id="finderYes" data-i18n="finderYes"></button><button id="finderNo" data-i18n="finderNo"></button></div>
-    </div>
+    <p class="fpress" id="finderPress"></p>
   </div>
-  <p id="finderResult" hidden></p>
-  <div class="dlg-row"><button id="finderAgain" data-i18n="finderAgain" hidden></button><button id="finderClose" data-i18n="finderDone" hidden></button></div>
+  <div id="finderEnd" hidden><p id="finderResult"></p></div>
+  <div id="finderAsk">
+    <p id="finderQuestion"></p>
+    <div class="dlg-row" id="finderAnswer"><button class="primary" id="finderYes" data-i18n="finderYes"></button><button id="finderNo" data-i18n="finderNo"></button></div>
+    <div class="dlg-row" id="finderPrepRow"><button class="primary" id="finderStart" data-i18n="finderStart"></button></div>
+    <div class="dlg-row" id="finderEndRow"><button id="finderAgain" data-i18n="finderAgain" hidden></button><button id="finderClose" data-i18n="finderDone" hidden></button></div>
+  </div>
 </dialog>
 
 <script type="module">
@@ -936,32 +952,36 @@ function renderFinder() {
   $('#finderStep2').textContent = tr('finderStep2', { button: finderButton() });
   setOptions($('#finderMode'), [['power', tr('finderModePower')], ['blank', tr('finderModeBlank')]], F.mode);
   const done = F.result !== null, v = F.variants[F.i], prep = F.stage === 'prep';
+  const run = !prep && !done;
   $('#finderPrep').hidden = !prep;
-  $('#finderRun').hidden = done || prep;
-  $('#finderVariant').hidden = $('#finderModels').hidden = prep || F.result === 'notFound';
-  $('#finderResult').hidden = !done;
+  $('#finderRun').hidden = !run;
+  $('#finderEnd').hidden = !done;
+  $('#finderVariant').hidden = prep || F.result === 'notFound';
+  // the picture: the button to press, with an arrow to it until the code is found
+  for (const el of $('#finderPic').querySelectorAll('[data-fkey]')) el.classList.toggle('on', el.dataset.fkey === F.k);
+  for (const el of $('#finderPic').querySelectorAll('[data-farrow]')) el.toggleAttribute('hidden', done || el.dataset.farrow !== F.k); // SVG: the attribute, no .hidden
+  // the bottom: question and «Yes»/«No», «Start», or «Done»/«Again» — always in the same place
+  $('#finderQuestion').hidden = $('#finderAnswer').hidden = !run;
+  $('#finderPrepRow').hidden = !prep;
+  $('#finderEndRow').hidden = !done;
+  $('#finderAsk').classList.toggle('wait', run && !F.sent);
   $('#finderAgain').hidden = F.result !== 'notFound';
   $('#finderClose').hidden = F.result !== 'found'; // «Done» after a find; otherwise the × closes
   if (prep) return;
   if (done) {
-    if (F.result === 'found') {
-      $('#finderVariant').textContent = tr('finderFoundTitle', { brand: F.found.brandName, count: F.found.names.length });
-      fillModels($('#finderModels'), F.found.names);
-    }
+    if (F.result === 'found') $('#finderVariant').textContent = tr('finderFoundTitle', { brand: F.found.brandName });
     $('#finderResult').textContent = F.result === 'found'
       ? tr('finderFound', { a: tr('act' + cap(F.actions.a)), b: tr('act' + cap(F.actions.b)) })
       : tr('finderNotFound');
     return;
   }
   const { how } = finderCode(v);
-  $('#finderVariant').textContent = tr('finderVariant', { n: F.i + 1, total: F.variants.length, brand: v.brandName, count: v.names.length });
-  fillModels($('#finderModels'), v.names);
+  $('#finderVariant').textContent = tr('finderVariant', { n: F.i + 1, total: F.variants.length, brand: v.brandName });
   const hint = how === 'volUp' ? tr('finderByVolume') : how === 'mute' ? tr('finderByMute')
     : F.mode === 'blank' && how !== 'blank' ? tr('finderNoBlank') : '';
   $('#finderHint').textContent = hint;
   $('#finderHint').hidden = !hint;
   $('#finderPress').textContent = tr('finderPress', { button: finderButton(), name: tr(FINDER_KEY[how]) });
-  $('#finderAsk').hidden = !F.sent;
   $('#finderQuestion').textContent = tr(FINDER_ASK[how]);
   $('#finderYes').disabled = $('#finderNo').disabled = F.busy;
 }
@@ -988,7 +1008,7 @@ async function finderSend() { // the variant's code from the remote, not saved (
     await gatt(() => ch.test.writeValueWithResponse(testPayload(k === 'b' ? 1 : 0, s)));
     F.sent = true;
     emit();
-    const p = $('#finderPulse'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); // restart on every press
+    const p = $('#finderPic'); p.classList.remove('go'); void p.getBoundingClientRect(); p.classList.add('go'); // restart on every press
     clearTimeout(p.timer); p.timer = setTimeout(() => p.classList.remove('go'), 1200);
     return true;
   } catch (e) { console.warn('finder', e); status('deviceRejected', 'err', why(e)); return false; }
