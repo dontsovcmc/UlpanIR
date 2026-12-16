@@ -19,7 +19,7 @@ cfg_event_t cfg_buttons_tick(cfg_buttons_t *c, const settings_t *s, uint32_t now
     if (a.kind == ACT_STOP) ev.stop = true;
     if (a.kind == ACT_SEND_FRAME) ev.press = a.button;
     if (s->mode == MODE_BLE) {
-        if (a.kind == ACT_SEND_FRAME) ev.out.kind = OUT_UNASSIGNED; /* one flash per press, no IR, no repeats */
+        if (a.kind == ACT_SEND_FRAME) ev.out.kind = OUT_FLASH; /* one flash per press, no IR, no repeats */
     } else {
         ev.out = dispatch_action(s, a);
     }

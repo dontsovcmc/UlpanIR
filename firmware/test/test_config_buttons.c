@@ -5,7 +5,7 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-typedef struct { int frames, repeats, flashes, presses_a, presses_b, stops, offs; } tally_t;
+typedef struct { int frames, repeats, nocode, flashes, presses_a, presses_b, stops, offs; } tally_t;
 
 static void run(cfg_buttons_t *c, const settings_t *s, uint32_t *now, uint32_t ms, bool a, bool b, tally_t *t) {
     for (uint32_t i = 0; i < ms; i += 2, *now += 2) { /* polled every 2 ms, as ble_config.c does */
@@ -16,7 +16,8 @@ static void run(cfg_buttons_t *c, const settings_t *s, uint32_t *now, uint32_t m
         if (ev.press == BTN_B) t->presses_b++;
         if (ev.out.kind == OUT_FRAME) t->frames++;
         if (ev.out.kind == OUT_REPEAT) t->repeats++;
-        if (ev.out.kind == OUT_UNASSIGNED) t->flashes++;
+        if (ev.out.kind == OUT_UNASSIGNED) t->nocode++;
+        if (ev.out.kind == OUT_FLASH) t->flashes++;
     }
 }
 
@@ -32,7 +33,7 @@ static void test_held_from_entering_is_ignored(void) {
     cfg_buttons_init(&c, 20, 4000);
     run(&c, &s, &now, 6000, true, true, &t); /* still holding both after the 4 s that entered the mode */
     run(&c, &s, &now, 200, true, false, &t); /* one released, A still held */
-    CHECK(t.offs == 0 && t.frames == 0 && t.presses_a == 0 && t.flashes == 0);
+    CHECK(t.offs == 0 && t.frames == 0 && t.presses_a == 0 && t.flashes == 0 && t.nocode == 0);
     run(&c, &s, &now, 200, false, false, &t);
     run(&c, &s, &now, 100, true, false, &t);
     CHECK(t.frames == 1 && t.presses_a == 1);
@@ -45,8 +46,8 @@ static void test_ir_press_sends_code_with_repeats(void) {
     run(&c, &s, &now, 500, true, false, &t); /* NEC: 108 ms period -> frame + 4 repeat codes */
     CHECK(t.frames == 1 && t.repeats >= 3 && t.repeats <= 5 && t.presses_a == 1);
     run(&c, &s, &now, 200, false, false, &t);
-    run(&c, &s, &now, 100, false, true, &t); /* B has no code: a flash, no IR */
-    CHECK(t.presses_b == 1 && t.flashes == 1);
+    run(&c, &s, &now, 500, false, true, &t); /* B has no code: one double flash per press, no IR, held or not */
+    CHECK(t.presses_b == 1 && t.nocode == 1 && t.flashes == 0);
 }
 
 static void test_ble_press_only_flashes_once(void) {
@@ -55,7 +56,7 @@ static void test_ble_press_only_flashes_once(void) {
     cfg_buttons_init(&c, 20, 4000);
     run(&c, &s, &now, 100, false, false, &t);
     run(&c, &s, &now, 1000, true, false, &t); /* held 1 s: still one flash, no IR */
-    CHECK(t.flashes == 1 && t.frames == 0 && t.repeats == 0 && t.presses_a == 1);
+    CHECK(t.flashes == 1 && t.nocode == 0 && t.frames == 0 && t.repeats == 0 && t.presses_a == 1);
 }
 
 static void test_both_4s_switch_off(void) {

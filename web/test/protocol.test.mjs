@@ -289,6 +289,10 @@ test('model finder: one variant per probe code, models with the same code togeth
   assert.ok(classic.names.includes('X400') && classic.names.includes('EH341'));
   assert.deepEqual(classic.names, [...classic.names].sort(byName), 'model names alphabetical');
   assert.equal(v.find((x) => x.names.includes('ZW350')).how, 'volUp');
+  const uhz45 = v.find((x) => x.names.includes('UHZ45'));
+  assert.equal(uhz45.how, 'power', 'UHZ45: one key switches on and off');
+  assert.deepEqual(uhz45.code, { address: 0x32, command: 0x02 });
+  assert.ok(uhz45.names.includes('ZH400'), 'the same on/off code as the laser models');
   assert.deepEqual(finderVariants('tv').map((x) => x.names), [['TZZ00000009A']]);
   assert.deepEqual(finderVariants('nothing'), []);
 });

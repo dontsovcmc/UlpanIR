@@ -93,7 +93,7 @@ int main(void) {
         if (o.kind != OUT_NONE && !ir_tx_busy()) {
             /* every protocol's frame is shorter than its period (docs/ir_protocols.md): busy here means a missed tick */
             if (o.kind == OUT_UNASSIGNED)
-                LOG("%lu ms: %c has no code: flash, no IR", now, a.button == BTN_A ? 'A' : 'B');
+                LOG("%lu ms: %c has no code: double flash, no IR", now, a.button == BTN_A ? 'A' : 'B');
             else if (o.kind == OUT_REPEAT)
                 LOG("%lu ms: %c %s repeat code", now, a.button == BTN_A ? 'A' : 'B', ir_protocol(o.code.protocol)->name);
             else

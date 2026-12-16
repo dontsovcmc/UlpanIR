@@ -1,6 +1,6 @@
 /* Buttons in the BLE configuration mode (add-remote-config, «Кнопки в режиме настройки»).
  * Pure logic on top of remote.c and dispatch.c, called every few ms:
- *  - IR mode: a press sends the button's code as in normal work (repeats while held, flash without a code);
+ *  - IR mode: a press sends the button's code as in normal work (repeats while held, double flash without a code);
  *  - Bluetooth mode: a press only flashes the indicator once, no IR (no host link in the config mode);
  *  - every new press is reported, so the page can show it;
  *  - both buttons held config_hold_ms switch the remote off.
