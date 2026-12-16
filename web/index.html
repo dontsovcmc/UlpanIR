@@ -725,8 +725,7 @@ form.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', 
 }));
 
 // ---- “I don't know the model”: the remote sends each variant's code, the teacher says whether the projector reacted.
-// Only toggle codes, each sent once: a second press of the same power code would switch the projector off (10 s lock).
-const FINDER_LOCK_MS = 10_000;
+// Only toggle and volume/mute codes, never power-off. Every «Send» press sends the code again.
 let F = null;
 function finderCode(v) { // which code this variant is tried with, and how the teacher sees it
   if (F.mode === 'blank' && v.blank) return { code: v.blank, how: 'blank' };
@@ -759,13 +758,12 @@ function renderFinder() {
   const { how } = finderCode(v);
   $('#finderVariant').textContent = tr('finderVariant', { n: F.i + 1, total: F.variants.length, brand: v.brandName, count: v.names.length });
   fillModels($('#finderModels'), v.names);
-  const wait = Math.max(0, Math.ceil((F.lockUntil - Date.now()) / 1000));
   const hint = how === 'volUp' ? tr('finderByVolume') : how === 'mute' ? tr('finderByMute')
     : F.mode === 'blank' && how !== 'blank' ? tr('finderNoBlank') : '';
   $('#finderHint').textContent = hint;
   $('#finderHint').hidden = !hint;
-  $('#finderSend').textContent = !F.sent ? tr('finderSend') : wait ? tr('finderWait', { s: wait }) : tr('finderResend');
-  $('#finderSend').disabled = F.busy || wait > 0;
+  $('#finderSend').textContent = tr(F.sent ? 'finderResend' : 'finderSend');
+  $('#finderSend').disabled = F.busy;
   $('#finderAsk').hidden = !F.sent;
   $('#finderQuestion').textContent = tr(FINDER_TEXT[how][0]);
   $('#finderYes').textContent = tr(FINDER_TEXT[how][1]);
@@ -773,13 +771,10 @@ function renderFinder() {
   $('#finderYes').disabled = $('#finderNo').disabled = F.busy;
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-let finderTimer = null;
 function openFinder(k) {
-  F = { type: sel(k, 'type').value, mode: 'power', i: 0, sent: false, busy: false, lockUntil: 0, result: null, found: null, actions: null };
+  F = { type: sel(k, 'type').value, mode: 'power', i: 0, sent: false, busy: false, result: null, found: null, actions: null };
   F.variants = finderVariants(F.type);
   $('#finder').showModal();
-  clearInterval(finderTimer);
-  finderTimer = setInterval(renderFinder, 500);
   renderFinder();
 }
 async function finderSend() { // the variant's code from the remote, not saved (the `test` characteristic)
@@ -790,7 +785,6 @@ async function finderSend() { // the variant's code from the remote, not saved (
   try {
     await gatt(() => ch.test.writeValueWithResponse(testPayload(0, s)));
     F.sent = true;
-    F.lockUntil = Date.now() + FINDER_LOCK_MS;
     emit();
     return true;
   } catch (e) { status('deviceRejected', 'err', { error: e?.message ?? e }); return false; }
@@ -818,17 +812,17 @@ $('#finderSend').addEventListener('click', finderSend);
 $('#finderYes').addEventListener('click', async () => {
   const v = F.variants[F.i];
   const how = finderCode(v).how;
-  if (how === 'blank' || how === 'mute') { F.lockUntil = 0; await finderSend(); } // bring the picture / the sound back
+  if (how === 'blank' || how === 'mute') await finderSend(); // bring the picture / the sound back
   F.found = v; finderApply(v); F.result = 'found'; renderFinder();
 });
 $('#finderNo').addEventListener('click', () => {
-  if (F.i + 1 < F.variants.length) { F.i++; F.sent = false; F.lockUntil = 0; } else F.result = 'notFound';
+  if (F.i + 1 < F.variants.length) { F.i++; F.sent = false; } else F.result = 'notFound';
   renderFinder();
 });
 $('#finderMode').addEventListener('change', () => { F.mode = $('#finderMode').value; renderFinder(); });
-$('#finderAgain').addEventListener('click', () => { Object.assign(F, { i: 0, sent: false, lockUntil: 0, result: null }); renderFinder(); });
+$('#finderAgain').addEventListener('click', () => { Object.assign(F, { i: 0, sent: false, result: null }); renderFinder(); });
 $('#finderClose').addEventListener('click', () => $('#finder').close());
-$('#finder').addEventListener('close', () => { clearInterval(finderTimer); F = null; });
+$('#finder').addEventListener('close', () => { F = null; });
 for (const k of ['a', 'b']) panelOf(k).querySelector('[data-find]').addEventListener('click', () => openFinder(k));
 
 function onTick() {
