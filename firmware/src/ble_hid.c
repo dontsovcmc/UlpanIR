@@ -351,7 +351,10 @@ void ble_hid_run(settings_t *settings) {
         batt_percent);
     build_adv(kind == HID_KIND_KEYBOARD ? GAP_APPEARE_HID_KEYBOARD : GAP_APPEARE_GENERIC_RC);
 
-    CH59x_BLEInit();
+    CH59x_BLEInit(); /* starts at the SDK default 0 dBm, as the configuration mode keeps */
+    /* Bluetooth mode transmits at the chip's maximum for range (hardware/README.md, "Мощность передачи Bluetooth") */
+    bStatus_t pwr = LL_SetTxPowerLevel(LL_TX_PWR_4_DBM);
+    LOG("hid: tx power +4.5 dBm (LL_TX_PWR_4_DBM)%s", pwr == SUCCESS ? "" : ", refused");
     HAL_Init();
     GAPRole_PeripheralInit();
     HidDev_Init();
