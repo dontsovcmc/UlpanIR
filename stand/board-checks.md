@@ -1,10 +1,10 @@
 # Проверки стенда на плате
 
-Протокол проверок раздела 8 `openspec/changes/add-test-stand/tasks.md`: что сделать руками, когда придут ESP32-C6
-Super Mini и платы пульта. Каждый сценарий «на плате» из спек `stand-port`, `stand-flash`, `stand-test` — здесь.
+Протокол проверок раздела 8 `openspec/changes/add-test-stand/tasks.md` на стенде ESP32-C6 Super Mini и плате
+UlpanIR v0.1. Каждый сценарий «на плате» из спек `stand-port`, `stand-flash`, `stand-test` — здесь.
 
-Все проверки ниже **не выполнены**: железа нет. После проверки — дата, результат и числа в колонку «Итог», расхождения
-с гипотезами — в `../openspec/changes/add-test-stand/design.md` (§5, §6, Risks).
+Пустой «Итог» — не проверено. После проверки — дата, результат и числа в «Итог», расхождения с гипотезами — в
+`../openspec/changes/add-test-stand/design.md` (§5, §6, Risks).
 
 Команды в порт стенда — через `uv run stand/host/stand.py monitor '#команда' …` или любой терминал (RTS=0, DTR=0).
 
@@ -12,8 +12,8 @@ Super Mini и платы пульта. Каждый сценарий «на пл
 
 | Что | Как | Ожидаем | Итог |
 |---|---|---|---|
-| Прошивка стенда | `cd stand && pio run -e esp32c6 -t upload` | порт `/dev/cu.usbmodem*` с VID 0x303A | |
-| «Открытие порта» (stand-port) | стенд работает > 10 с; трижды `monitor '#info'` с выходом по Ctrl-C | `uptime` растёт от раза к разу | |
+| Прошивка стенда | `make -C stand flash` | порт `/dev/cu.usbmodem*` с VID 0x303A | 16.12.2026: прошит |
+| «Открытие порта» (stand-port) | стенд работает > 10 с; трижды `monitor '#info'` с выходом по Ctrl-C | `uptime` растёт от раза к разу | 16.12.2026: `#info` отвечает |
 | Куча (design §5) | `#heap` | `max` больше 300 КБ (образ 256 КБ одним куском) | |
 
 ## 8.2 Проводка и питание
@@ -43,17 +43,18 @@ UART снята (design §7, гипотеза).
 | «Платы нет» (stand-flash) | J1 не подключена, `#chip` | `# chip: нет ответа` не позже 2 с | |
 | «Плата на месте» (stand-flash) | `#chip` | `# chip: CH59x uid=…` | |
 | «Пустой чип прошивается» (stand-flash) | чистый CH592F, `make stand-flash` | `# flash: записано …`; после ответа пульт работает | |
-| «Прошивка пульта» (stand-flash) | `make stand-flash` с `remote.bin` (около 155 КБ) | ответ не позже 60 с; затем `#press a 100` даёт `boot: UlpanIR fw …` в логе | |
+| «Прошивка пульта» (stand-flash) | `make stand-flash` с `remote.bin` (233 472 байта) | ответ не позже 60 с; затем `#press a 100` даёт `boot: UlpanIR fw …` в логе | |
 | «Пульт снова чистый» (stand-flash) | записать коды, `#erase data`, `#press a 100` с `#ir on` | `# erase: настройки стёрты`, ИК-кадров нет, `A has no code` | |
 
 При отказе `#chip`:
-1. `wlink status` с WCH-LinkE на той же плате. Если LinkE тоже не видит — 2-проводная отладка на чипе выключена
-   (риск `add-board-hardware` 4.1). Тогда — загрузчик:
+1. Прошить ту же плату WCH-LinkE: `make -C firmware flash-link` (`wlink status` для проверки не годится — всегда
+   `0x55`). Если LinkE тоже не прошивает — 2-проводная отладка на чипе выключена (риск `add-board-hardware` 4.1).
+   Тогда — загрузчик:
    - TP_BOOT на GND, питание на плату;
    - `wchisp --serial` через J1.6/J1.7;
    - `wchisp config`, чтобы вернуть `CFG_DEBUG_EN`;
    - порядок — `hardware/README.md` §1.
-2. Если LinkE видит — увеличить полупериоды в `SetProtocolSpeed` (`src/port/bitbang_rvswd_c6.h`) в 4 раза и
+2. Если LinkE прошивает — увеличить полупериоды в `SetProtocolSpeed` (`src/port/bitbang_rvswd_c6.h`) в 4 раза и
    повторить.
 3. Результат — в design Risks.
 
@@ -62,7 +63,8 @@ UART снята (design §7, гипотеза).
 | Что | Как | Ожидаем | Итог |
 |---|---|---|---|
 | Приём в 10–30 см | коды записаны, `#ir on`, 10 раз `#press a 100` | 10 строк `# ir: nec 0x32 0x02 …` из 10 | |
-| Повтор | `#press a 2000` | 6–7 кадров, промежуток 333 мс ±10 % | |
+| Повтор | `#press a 2000` | кадр `nec 0x32 0x02`, затем `повтор` раз в 110 мс ±10 % (NEC, `firmware/src/ir_protocols.c`) | |
+| Несущая (`#carrier`) | GND и IRK → GPIO5, резистор 1 кОм IRK→3V3, пульт на батарейке, `#carrier`, нажать кнопку пульта | частота протокола, ключ открыт ~33 % | 16.12.2026: NEC 38,00 кГц, Kaseikyo 36,69 кГц (`../docs/measurements.md`); без резистора доля 57–87 % |
 
 Если кадры приходят как `неразобрано` — посмотреть число меток. Если RMT режет кадр на части (гипотеза design §8) —
 перейти на драйвер RMT ESP-IDF.

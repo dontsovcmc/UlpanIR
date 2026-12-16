@@ -45,8 +45,9 @@ Dropdown of brands; on select show the message with an icon. Store in entity "Pr
 - InFocus — ✅ Works.
 - Vivitek / Promethean — ✅ Works.
 - Dell — ✅ Works.
-- Sony — ❌ Not yet: uses a different infrared signal.
-- Panasonic — ❌ Not yet: uses a different infrared signal.
+- Sony — ✅ Works.
+- Panasonic — ✅ Works.
+- Samsung — ✅ Works.
 - Sharp — ❌ Not yet: uses a different infrared signal.
 - Other / not sure — Tell us the model and we'll check it for you.
 Under the result: link "Confirm my exact model" → scrolls to the form and pre-fills the brand.

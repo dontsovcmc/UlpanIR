@@ -1,22 +1,27 @@
 // Спека stand-test «Приём ИК командой #ir», «Повтор и неразобранные кадры»: круг «кодировщик пульта
-// firmware/src/nec.c → искажение → разбор стенда».
+// firmware/src/ir_encode.c → искажение → разбор стенда».
 #include <unity.h>
 
 #include "../fakes/fakes.h"
 #include "core/nec_rx.h"
 
 extern "C" {
-#include "nec.h"
+#include "ir_encode.h"
 }
-#include "nec.c"
+#include "ir_encode.c"
+#include "ir_frame.c"
+#include "ir_protocols.c"
 
 void setUp() {}
 void tearDown() {}
 
 // Длительности кадра пульта в мкс, каждая искажена на +pct % или −pct % по очереди.
+// ext — NECext: 16-битный адрес, команда с инверсией в старшем байте.
 static size_t remote_frame(uint16_t addr, uint8_t cmd, bool ext, int pct, uint32_t *out) {
-  nec_frame_t f;
-  nec_encode(addr, cmd, ext, &f);
+  uint16_t command = ext ? (uint16_t)(cmd | (uint8_t)~cmd << 8) : cmd;
+  button_code_t c = {true, ext ? IRP_NECEXT : IRP_NEC, addr, command};
+  ir_frame_t f;
+  ir_encode(&c, false, &f);
   for (int i = 0; i < f.count; i++) {
     double us = f.half_us[i] / 2.0;
     out[i] = (uint32_t)(us * (100 + (i % 2 ? -pct : pct)) / 100.0);
@@ -59,8 +64,9 @@ void test_frame_with_trailing_space() {
 
 // «Код повтора и мусор»
 void test_repeat_and_garbage() {
-  nec_frame_t f;
-  nec_encode_repeat(&f);
+  button_code_t c = {true, IRP_NEC, 0x32, 0x02};
+  ir_frame_t f;
+  ir_encode_repeat(&c, &f);
   uint32_t d[8];
   for (int i = 0; i < f.count; i++) d[i] = f.half_us[i] / 2 * (i == 1 ? 115 : 90) / 100;
   TEST_ASSERT_EQUAL_STRING("ir: повтор t=110", line(d, f.count, 110).c_str());
