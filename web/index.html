@@ -442,7 +442,7 @@
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
-  parseLatest, updatePlan, sha256Hex, withTimeout, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, keysFor, hidKind,
+  parseLatest, updatePlan, sha256Hex, withTimeout, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEYS, KEY_LIST, keyInfo, keysFor, hidKind,
   errorReason,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
@@ -652,9 +652,9 @@ function preview() {
     scope(f.querySelector('[data-scope]'), c, ok);
     // the drawing says what the button does, and nothing before the remote is connected
     const act = sel(k, 'action');
-    // the drawing is a picture, not a control: it marks the buttons that do something — in Bluetooth mode
-    // every button presses its key (owner, 16.12.2026)
-    $(`.r-btn[data-key=${k}]`).classList.toggle('on', s.mode === MODE.BLE || c.assigned);
+    // the drawing is a picture, not a control: it marks the buttons that do something — an IR code, or a key in
+    // Bluetooth mode (owner, 16.12.2026)
+    $(`.r-btn[data-key=${k}]`).classList.toggle('on', s.mode === MODE.BLE ? c.key !== KEYS.NONE : c.assigned);
     $(`[data-co-title=${k}]`).textContent = !live() ? '' : s.mode === MODE.BLE ? keyName(c.key, true)
       : !c.assigned ? tr('notAssignedPreview') : act.options[act.selectedIndex]?.text ?? '';
   }
