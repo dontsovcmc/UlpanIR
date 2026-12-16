@@ -53,6 +53,18 @@
   td.raw { font-family: var(--mono); color: var(--steel); }
   tr.rel td { color: var(--steel); }
   .s0 { color: #1D5FD1; } .s1 { color: #B7491F; }
+  /* «На весь экран»: сигнал пультов цифрами, видно издалека */
+  #wall { position: fixed; inset: 0; z-index: 10; background: #0F1720; color: #fff; display: grid;
+    grid-auto-flow: column; grid-auto-columns: 1fr; cursor: pointer; }
+  #wall[hidden] { display: none; }
+  #wall .col { display: grid; align-content: center; justify-items: center; padding: 2vh 2vw; border-left: 1px solid #2A3644; }
+  #wall .col:first-child { border-left: 0; }
+  #wall .nm { font: 500 clamp(18px, 3.5vh, 40px) var(--body); color: #AEB9C6; }
+  #wall .num { font: 600 var(--wall-size, 42vh)/1 var(--display); letter-spacing: -.04em; transition: color .15s; white-space: nowrap; }
+  #wall .unit { font: 500 clamp(18px, 4vh, 44px) var(--body); color: #AEB9C6; }
+  #wall .col.hit .num { color: #6FE3A1; }
+  #wall .lk { font: 500 clamp(18px, 4vh, 44px) var(--body); color: #AEB9C6; min-height: 1.5em; }
+  #wall .hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: #5B6878; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -83,7 +95,9 @@
 
   <section>
     <h2>3. Связь сейчас</h2>
+    <p><button class="small" id="wallBtn">На весь экран</button></p>
     <div class="cards" id="cards"></div>
+    <div id="wall" hidden title="Клик или Esc — закрыть"></div>
   </section>
 
   <section>
@@ -150,6 +164,31 @@ function renderCards() {
       <div class="last">${s.last ? `Последнее: ${esc(s.last)}` : 'Нажмите кнопку на пульте'}</div>
       <button class="small" data-disc="${esc(s.addr)}">Отключить</button>
     </div>`).join('');
+  renderWall();
+}
+// «На весь экран»: по колонке на пульт — имя, сигнал крупно, последняя кнопка; нажатие подсвечивает цифры
+const hits = [0, 0];
+function renderWall() {
+  const w = $('#wall');
+  if (w.hidden) return;
+  const live = slots.map((s, i) => [s, i]).filter(([s]) => s);
+  w.style.setProperty('--wall-size', live.length > 1 ? 'min(17vw, 55vh)' : 'min(34vw, 60vh)'); // «-100» влезает в колонку
+  w.innerHTML = (live.length ? live.map(([s, i]) => `
+    <div class="col${Date.now() - hits[i] < 400 ? ' hit' : ''}">
+      <div class="nm">${esc(s.name || 'Пульт ' + (i + 1))}</div>
+      <div class="num">${s.rssi ?? '—'}</div><div class="unit">дБм</div>
+      <div class="lk">${s.last ? esc(s.last.split(',')[0]) : ''}</div>
+    </div>`).join('') : '<div class="col"><div class="nm">Пульт не подключён</div><div class="num">—</div></div>')
+    + '<div class="hint">Клик или Esc — закрыть</div>';
+}
+function openWall() {
+  $('#wall').hidden = false;
+  renderWall();
+  document.documentElement.requestFullscreen?.().catch(() => {}); // не дали — окно всё равно на всю вкладку
+}
+function closeWall() {
+  $('#wall').hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 function renderLog() {
   const rows = log.filter((r) => !(r.rel && $('#hideRel').checked)).slice(-500).reverse();
@@ -182,7 +221,7 @@ function onEvent(e) {
   else if (e.ev === 'rssi') { if (slots[e.slot]) { slots[e.slot].rssi = e.rssi; renderCards(); } }
   else if (e.ev === 'key') {
     const d = decode(e.data), s = slots[e.slot];
-    if (s) { s.rssi = e.rssi; if (!d.rel) s.last = `${d.key}, ${e.rssi} дБм`; }
+    if (s) { s.rssi = e.rssi; if (!d.rel) { s.last = `${d.key}, ${e.rssi} дБм`; hits[e.slot] = Date.now(); setTimeout(renderWall, 450); } }
     log.push({ time: new Date().toLocaleTimeString('ru-RU', { hour12: false }) + '.' + String(Date.now() % 1000).padStart(3, '0'),
       slot: e.slot, who: who(e.slot), key: d.key, rel: d.rel, rssi: e.rssi, mark: $('#mark').value, data: e.data });
     renderCards(); renderLog();
@@ -259,6 +298,10 @@ async function openPort() {
 // ---- кнопки ----
 if (!('serial' in navigator)) { $('#noSerial').hidden = false; $('#port').disabled = true; }
 $('#port').addEventListener('click', onPortButton);
+$('#wallBtn').addEventListener('click', openWall);
+$('#wall').addEventListener('click', closeWall);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWall(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('#wall').hidden) closeWall(); });
 $('#scan').addEventListener('click', () => { found = []; $('#devStatus').hidden = true; renderFound(); $('#scan').disabled = true; $('#scan').textContent = 'Ищу…'; send('scan 5'); });
 $('#forget').addEventListener('click', () => send('forget'));
 $('#all').addEventListener('change', renderFound);
