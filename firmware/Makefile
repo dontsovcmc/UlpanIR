@@ -151,6 +151,11 @@ release:
 	rm -rf $(RELEASE_DIR)
 	python3 tools/release.py --build build/ulpanir --out $(RELEASE_DIR) $(if $(VERSION),--version $(VERSION)) \
 	  $(if $(NOTES),--notes $(NOTES))
+# Update the remote over Bluetooth from this computer, without the page and GitHub: waits for the remote in the config
+# mode (both buttons 4 s) and writes the release (tools/ota.py). OTA_ARGS=--force — even if the remote is not older.
+ota: release
+	uv run -q --with bleak python3 tools/ota.py $(RELEASE_DIR) $(OTA_ARGS)
+
 web-fw: release
 	mkdir -p ../web/fw
 	cp $(RELEASE_DIR)/* ../web/fw/
@@ -177,4 +182,4 @@ clean:
 	rm -rf build
 	$(MAKE) -C test clean
 .SECONDARY:
-.PHONY: all test release web-fw flash-isp flash-link stand-fw stand-flash stand clean
+.PHONY: ota all test release web-fw flash-isp flash-link stand-fw stand-flash stand clean
