@@ -438,7 +438,7 @@
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
-  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, hidKind,
+  parseLatest, updatePlan, sha256Hex, withTimeout, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, hidKind,
   errorReason,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
@@ -1106,16 +1106,19 @@ $('#fwUpdate').addEventListener('click', async () => {
     if (image.length !== p.size || (await sha256Hex(image)) !== p.sha256) { fwMsg('fwBadImage', 'err'); return; }
     bar.value = 0;
     bar.hidden = false;
+    fwMsg('fwSending', '', { percent: 0 }); // the download is over: now it waits for the remote
     // Big chunks need ATT MTU 247. If Chrome did not get it, the very first chunk is refused (a long write the remote
     // does not take): start over with chunks that fit MTU 23 — slower, but it goes through.
+    // Every write waits at most OTA.answerMs: a silent remote gives an error, not an endless wait.
+    const write = (bytes) => withTimeout(gatt(() => ch.ota.writeValueWithResponse(bytes)), OTA.answerMs);
     const send = async (chunk) => {
-      await gatt(() => ch.ota.writeValueWithResponse(otaBegin(p.slot, image.length, p.sha256)));
+      await write(otaBegin(p.slot, image.length, p.sha256));
       let shown = -1;
       for (const c of otaChunks(image, chunk)) {
         try {
-          await gatt(() => ch.ota.writeValueWithResponse(c.payload));
+          await write(c.payload);
         } catch (e) {
-          if (c.offset === 0 && chunk > OTA.chunkSmall && device?.gatt?.connected) return false;
+          if (c.offset === 0 && chunk > OTA.chunkSmall && device?.gatt?.connected && e?.name !== 'TimeoutError') return false;
           throw e;
         }
         const percent = Math.floor(((c.offset + c.payload.length - 5) * 100) / image.length);
@@ -1124,12 +1127,14 @@ $('#fwUpdate').addEventListener('click', async () => {
       return true;
     };
     if (!(await send(OTA.chunk))) await send(OTA.chunkSmall);
-    await gatt(() => ch.ota.writeValueWithResponse(otaEnd())); // the remote checks SHA-256 and switches off
+    await write(otaEnd()); // the remote checks SHA-256 and switches off
     updated = true;
     fwMsg('fwDone', 'ok', { version });
   } catch (e) {
     console.warn('ota', e);
     fwMsg('fwFailed', 'err', why(e));
+    // the silent write still holds the Bluetooth queue: drop the link, the teacher connects again (fwFailed says how)
+    if (e?.name === 'TimeoutError') disconnect();
   } finally {
     updating = false;
     bar.hidden = true;
