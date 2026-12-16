@@ -54,6 +54,7 @@ https://dontsovcmc.github.io/UlpanIR/
 | `web/` | страница настройки |
 | `stand/` | тестовый стенд на ESP32-C6 Super Mini: прошивка CH592F по RVSWD и проверки платы |
 | `hardware/` | плата: проект EasyEDA (`easyeda/`), схема (`schematic/`), Gerber (`fab/`), версии разводки (`pcb_versions/`), корпус-донор (`enclosure.md`) |
+| `docs/indicator.md` | когда и как горит индикатор пульта: все режимы |
 | `docs/history.md` | история решений и изменений планов |
 | `docs/source_package_v5_nrf/` | исходный пакет под nRF52810: схема v5, модель брелока, расчёты ИК-каскада, ссылки — исторический, схема МК в нём устарела |
 
