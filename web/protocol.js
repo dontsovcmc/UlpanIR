@@ -212,7 +212,7 @@ export class Session {
   }
 }
 
-// ---- firmware update (docs/ble_protocol.md, `ota`; openspec/changes/add-web-fw-update) ----
+// ---- firmware update (docs/ble_protocol.md, `ota`; openspec/changes/archive/2026-12-16-add-web-fw-update) ----
 
 export const OTA = {
   begin: 0x01, data: 0x02, end: 0x03,

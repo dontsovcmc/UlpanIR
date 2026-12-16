@@ -15,7 +15,7 @@
 | Product Type | Industrial/Consumer electronics | |
 | Different Design | 1 | |
 | Delivery Format | Single PCB | без панели |
-| PCB Thickness | **0.8 mm** | ради сборки Economic: она берёт платы от 0,8 мм (см. `README.md`) |
+| PCB Thickness | **0.8 mm** | почему — `README.md` |
 | Specify Stackup | no | |
 | PCB Color | Green | |
 | Silkscreen | White | |
@@ -69,38 +69,11 @@
 | Panel Format | 1 × 1 | |
 | Build Time | 1–2 days | |
 | Stencil Storage / Fixture Storage | No / No | |
-| Product Description (для таможни) | Reserch\Education\DIY\Entertainment / Development Board — HS Code 847330 | так написано в списке JLCPCB |
+| Product Description | Reserch\Education\DIY\Entertainment / Development Board — HS Code 847330 | так написано в списке JLCPCB |
 
 ### Детали
 
 Все 20 строк `UlpanIR_BOM_jlcpcb.csv` подбираются по кодам LCSC автоматически, невыбранных нет.
 Калькулятор показывает 19 позиций: две строки 100 нФ C1525 он считает одной.
 
-| Детали | Деталь | LCSC | Тип |
-|---|---|---|---|
-| U1 | CH592F | C39831287 | Extended |
-| X1 | S201632M10PF10PPM | C7420782 | Extended |
-| LED1, LED2 | VSMY14940 | C511069 | Extended |
-| D3 | BAW56W | C30219 | Extended |
-| C13 | CC0402KRX7R7BB473 (47 нФ) | C106260 | Extended |
-| Q1, Q4 | AO3400A | C20917 | Basic |
-| Q3 | AO3401A | C15127 | Basic |
-| D1, D2 | 1N4148WS | C2128 | Basic |
-| C4 | CL21A226MAQNNNE (22 мкФ 0805) | C45783 | Basic |
-| C1, C2, C3, C5, C9 | CL05B104KO5NNNC (100 нФ) | C1525 | Basic |
-| C6, C7 | CL05A105KA5NQNC (1 мкФ) | C52923 | Basic |
-| R1, R3, R6 | 0402WGF1003TCE (100 кОм) | C25741 | Basic |
-| R2 | 0402WGF1004TCE (1 МОм) | C26083 | Basic |
-| R4 | 0402WGF1000TCE (100 Ом) | C25076 | Basic |
-| R5 | 0402WGF4700TCE (470 Ом) | C25117 | Basic |
-| R7, R8 | 0402WGF330JTCE (33 Ом) | C25105 | Basic |
-| R9 | 0402WGF0000TCE (0 Ом) | C17168 | Basic |
-| LED3 | KT-0603R | C2286 | Basic |
-| SW1, SW2 | TS-1187A-B-A-B | C318884 | Basic |
-
-JLCPCB не паяет:
-- J1 — гребёнка;
-- JP1 — перемычка;
-- C11, C12 — «NC»;
-- U2 — антенна, это медь платы;
-- площадки RST, TP_BOOT, TP_HOLD, TP_IRK.
+Что JLCPCB не паяет — `README.md`.

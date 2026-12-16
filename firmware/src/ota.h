@@ -1,4 +1,4 @@
-/* Receiving a firmware image over BLE into the inactive slot (openspec/changes/add-web-fw-update,
+/* Receiving a firmware image over BLE into the inactive slot (openspec/changes/archive/2026-12-16-add-web-fw-update,
  * docs/ble_protocol.md, characteristic `ota`). Pure logic: flash access goes through ota_flash_t, so the host
  * tests run it on an array. Every write of the characteristic is one command; the first byte says which:
  *
