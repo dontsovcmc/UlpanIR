@@ -1,13 +1,15 @@
 /* Buttons in the Bluetooth mode (openspec add-ble-hid-modes, design.md decision 3): pure logic, no hardware.
  * One press gives one event, however long the button is held. Both buttons give no key: held config_hold_ms they
  * ask for the config mode. A single button counts after chord_ms without the other one (or on release, for a shorter
- * tap), so pressing both together never sends a key first. Called on every button interrupt and every 20 ms while a button is down. */
+ * tap), so pressing both together never sends a key first. Called on every button interrupt and every 20 ms while a button is down.
+ * A button that gave HB_A / HB_B gives HB_A_UP / HB_B_UP once when it is released, or when the other button joins it
+ * (a key held while the button is down must never stick). */
 #ifndef HID_BUTTONS_H
 #define HID_BUTTONS_H
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef enum { HB_NONE = 0, HB_A, HB_B, HB_CONFIG } hb_event_t;
+typedef enum { HB_NONE = 0, HB_A, HB_B, HB_CONFIG, HB_A_UP, HB_B_UP } hb_event_t;
 
 typedef struct {
     uint8_t debounce_ms;
@@ -25,6 +27,7 @@ typedef struct {
     bool both;             /* both buttons down */
     uint32_t both_since;
     bool wait_release;     /* after both: nothing until all buttons are released */
+    hb_event_t up_pending; /* a tap: its release, given on the next tick */
 } hid_buttons_t;
 
 /* a_down, b_down: buttons at start. The press that powered the remote is already debounced (the power latch). */

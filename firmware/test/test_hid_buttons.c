@@ -14,7 +14,7 @@ static int fails;
 static const hid_buttons_cfg_t CFG = {.debounce_ms = 20, .chord_ms = 80, .config_hold_ms = 4000};
 
 /* Runs t0..t1 every ms with the given buttons; counts events, remembers the first one and when. */
-typedef struct { int a, b, config; uint32_t first_at; } counts_t;
+typedef struct { int a, b, config, a_up, b_up; uint32_t first_at, up_at; } counts_t;
 static void run(hid_buttons_t *h, uint32_t t0, uint32_t t1, bool a, bool b, counts_t *c) {
     for (uint32_t t = t0; t < t1; t++) {
         hb_event_t e = hid_buttons_tick(h, t, a, b);
@@ -22,6 +22,9 @@ static void run(hid_buttons_t *h, uint32_t t0, uint32_t t1, bool a, bool b, coun
         c->a += e == HB_A;
         c->b += e == HB_B;
         c->config += e == HB_CONFIG;
+        if ((e == HB_A_UP || e == HB_B_UP) && !c->a_up && !c->b_up) c->up_at = t;
+        c->a_up += e == HB_A_UP;
+        c->b_up += e == HB_B_UP;
     }
 }
 
@@ -65,6 +68,7 @@ static void test_both_gives_no_key(void) {
     run(&h, 2000, 2050, false, true, &c); /* A released first, B still down: no B either */
     run(&h, 2050, 2200, false, false, &c);
     CHECK(c.a == 0 && c.b == 0 && c.config == 0); /* spec "Обе кнопки": released before 4 s */
+    CHECK(c.a_up == 0 && c.b_up == 0);            /* nothing was pressed, nothing to release */
 }
 
 static void test_both_4s_config_once(void) {
@@ -85,12 +89,59 @@ static void test_bounce(void) {
     CHECK(c.a == 1);
 }
 
+/* "Видео (iPhone)" holds volume down while the button is down: the release comes once, when the button is released. */
+static void test_release_after_hold(void) {
+    hid_buttons_t h;
+    counts_t c = {0};
+    hid_buttons_init(&h, &CFG, 0, false, false);
+    run(&h, 0, 3000, true, false, &c);
+    CHECK(c.a == 1 && c.a_up == 0); /* held: pressed, not released */
+    run(&h, 3000, 3100, false, false, &c);
+    CHECK(c.a == 1 && c.a_up == 1 && c.b_up == 0);
+    CHECK(c.up_at == 3000 + 20); /* on the debounced release */
+    CHECK(!hid_buttons_busy(&h));
+}
+
+/* A tap shorter than the chord time gives the press on release, the release right after it; the caller keeps
+ * polling (busy) until the release is given. */
+static void test_release_after_tap(void) {
+    hid_buttons_t h;
+    counts_t c = {0};
+    hid_buttons_init(&h, &CFG, 0, true, false); /* the wake press */
+    run(&h, 0, 60, true, false, &c);
+    hid_buttons_tick(&h, 60, false, false);
+    for (uint32_t t = 61; t <= 80; t++) {
+        hb_event_t e = hid_buttons_tick(&h, t, false, false);
+        if (e == HB_A) { c.a++; break; }
+    }
+    CHECK(c.a == 1 && hid_buttons_busy(&h));
+    CHECK(hid_buttons_tick(&h, 81, false, false) == HB_A_UP);
+    CHECK(!hid_buttons_busy(&h));
+    CHECK(hid_buttons_tick(&h, 82, false, false) == HB_NONE);
+}
+
+/* The video runs on A, then B is pressed too: A is released at once, so the recording cannot stick. */
+static void test_release_when_both(void) {
+    hid_buttons_t h;
+    counts_t c = {0};
+    hid_buttons_init(&h, &CFG, 0, false, false);
+    run(&h, 0, 1000, true, false, &c);
+    CHECK(c.a == 1 && c.a_up == 0);
+    run(&h, 1000, 2000, true, true, &c);
+    CHECK(c.a_up == 1 && c.up_at == 1000 + 20);
+    run(&h, 2000, 2200, false, false, &c);
+    CHECK(c.a == 1 && c.a_up == 1 && c.b == 0 && c.b_up == 0 && c.config == 0);
+}
+
 int main(void) {
     test_held_gives_one_event();
     test_wake_press();
     test_both_gives_no_key();
     test_both_4s_config_once();
     test_bounce();
+    test_release_after_hold();
+    test_release_after_tap();
+    test_release_when_both();
     if (fails) return 1;
     printf("test_hid_buttons: ok\n");
     return 0;

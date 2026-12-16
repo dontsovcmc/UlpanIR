@@ -2,9 +2,13 @@
 #include <stddef.h>
 
 static const hid_key_info_t keys[HID_KEY_COUNT] = {
-    [HID_KEY_NEXT] = {HID_REPORT_KEYBOARD, 0x4F},    /* Keyboard RightArrow */
-    [HID_KEY_PREV] = {HID_REPORT_KEYBOARD, 0x50},    /* Keyboard LeftArrow */
-    [HID_KEY_SHUTTER] = {HID_REPORT_CONSUMER, 0xE9}, /* Volume Increment: camera apps of iOS and Android shoot */
+    [HID_KEY_NEXT] = {HID_REPORT_KEYBOARD, 0x4F, false},    /* Keyboard RightArrow */
+    [HID_KEY_PREV] = {HID_REPORT_KEYBOARD, 0x50, false},    /* Keyboard LeftArrow */
+    [HID_KEY_SHUTTER] = {HID_REPORT_CONSUMER, 0xE9, false}, /* Volume Increment: camera apps of iOS and Android shoot */
+    [HID_KEY_PAGE_UP] = {HID_REPORT_KEYBOARD, 0x4B, false},   /* Keyboard PageUp */
+    [HID_KEY_PAGE_DOWN] = {HID_REPORT_KEYBOARD, 0x4E, false}, /* Keyboard PageDown */
+    /* Volume Decrement held: the iPhone camera records video while it is down (QuickTake), stops on release */
+    [HID_KEY_VIDEO] = {HID_REPORT_CONSUMER, 0xEA, true},
 };
 
 const hid_key_info_t *hid_key(uint8_t key) { return key < HID_KEY_COUNT ? &keys[key] : NULL; }

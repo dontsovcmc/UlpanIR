@@ -3,12 +3,16 @@
  * A new key is a new row here, a row in web/protocol.js and a text in web/i18n.js. */
 #ifndef HID_KEYS_H
 #define HID_KEYS_H
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef enum {
     HID_KEY_NEXT = 0,    /* next slide: keyboard "right arrow" */
     HID_KEY_PREV = 1,    /* previous slide: keyboard "left arrow" */
     HID_KEY_SHUTTER = 2, /* camera shutter: consumer "volume up" */
+    HID_KEY_PAGE_UP = 3,   /* keyboard "Page Up": slides, some programs and clickers use it (fw 0.7.0) */
+    HID_KEY_PAGE_DOWN = 4, /* keyboard "Page Down" */
+    HID_KEY_VIDEO = 5,     /* iPhone video: consumer "volume down" held while the button is down (QuickTake) */
     HID_KEY_COUNT
 } hid_key_t;
 
@@ -17,6 +21,7 @@ typedef enum { HID_REPORT_KEYBOARD = 0, HID_REPORT_CONSUMER = 1 } hid_report_t;
 typedef struct {
     hid_report_t report;
     uint16_t code; /* keyboard usage (page 0x07) or consumer usage (page 0x0C) */
+    bool hold;     /* pressed while the button is down, released with it; else pressed and released at once */
 } hid_key_info_t;
 
 /* NULL for a number outside the table. */
