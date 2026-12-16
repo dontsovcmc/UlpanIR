@@ -1,6 +1,6 @@
 /* UlpanIR bootloader at 0x00000 (16 KB, ld/boot.ld), flashed once by cable, never over the air.
  * Reads the slot record from DataFlash, clears a pending trial, jumps to slot A or B (src/slot.h,
- * openspec/changes/add-web-fw-update/design.md, decisions 3 and 6). Sets the same 60 MHz clock as the
+ * openspec/changes/archive/2026-12-16-add-web-fw-update/design.md, decisions 3 and 6). Sets the same 60 MHz clock as the
  * application before touching DataFlash (as the WCH IAP example does); pins and interrupts are left alone:
  * the application's own startup sets everything up again (sp, gp, mtvec, .data, .bss). */
 #include <string.h>

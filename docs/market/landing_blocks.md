@@ -1,20 +1,19 @@
 # UlpanIR: главный сегмент и блоки лендинга (для Base44)
 
-Дата: 29.11.2026. Методика — AJTBD / Next Move Theory (Замесин), по канону
-`/Users/dontsov/CODE/Next-Move-Theory-Canon-and-Skills` (communication.md, consideration-activators.md,
-segmentation.md, behaviour-change.md §8, §10). Предыдущий разбор — `ajtbd_segments.md` (по памяти).
+Дата: 29.11.2026. Методика — AJTBD / Next Move Theory (Замесин): communication.md, consideration-activators.md,
+segmentation.md, behaviour-change.md §8, §10. Предыдущий разбор — `ajtbd_segments.md`.
 
 > ⚠️ **Все числа — гипотезы, сгенерированные LLM, с путём проверки.** Проверить до решений с деньгами.
 > ⚠️ **Весь текст сгенерирован LLM и может содержать ошибки.** Для дорогих решений нужны интервью и замеры.
-> ⚠️ **Статус ценности — гипотеза.** Пульта в железе ещё нет, интервью не было. Лендинг ниже — **тест спроса**
+> ⚠️ **Статус ценности — гипотеза.** Плата v0.1 работает; интервью не было. Лендинг ниже — **тест спроса**
 > (лист ожидания), а не масштабирование доказанной ценности. Места, где нужен замер или решение владельца,
 > помечены `[ЗАМЕРИТЬ]` / `[РЕШИТЬ]` — до публикации их заполнить или убрать.
 
 Решения владельца (29.11.2026): цель лендинга — лист ожидания Kickstarter; английский, глобально;
 настройка кодов — вручную на странице; учитель сам не настраивает — просит ученика или студента.
 Решения 29.11.2026, второй круг: цена $40, early-bird $30, гарантия возврата; бренды на лендинге — «работает»;
-настройка — 1 минута, проектор выбирается из списка на странице настройки (списка пока нет — его надо
-добавить на страницу); кнопка B — на выбор, в том числе для второго устройства в классе.
+настройка — 1 минута, проектор выбирается из списка на странице настройки (список есть — `web/devices.js`,
+пока проекторы Optoma и телевизор Panasonic); кнопка B — на выбор, в том числе для второго устройства в классе.
 
 ---
 
@@ -42,8 +41,9 @@ segmentation.md, behaviour-change.md §8, §10). Предыдущий разбо
   и есть триггер: проблема повторяется каждое занятие.
 - **Ходит по разным аудиториям или работает в чужих классах** (вуз, ульпан, языковая школа, замены).
   Пульт кабинета никогда не «его». Личный пульт на ключах решает задачу сразу для всех комнат с одной моделью.
-- **Проектор — Epson, BenQ, Optoma, Acer, ViewSonic, NEC, Hitachi/Maxell, Casio, Canon, InFocus или
-  Vivitek.** Только тогда мы можем выполнить работу: у Sony и Panasonic не NEC.
+- **Проектор — Epson, BenQ, Optoma, Acer, ViewSonic, NEC, Hitachi/Maxell, Casio, Canon, InFocus, Vivitek,
+  Sony, Panasonic или Samsung.** Пульт передаёт 14 протоколов, в том числе NEC, SIRC (Sony), Kaseikyo (Panasonic),
+  Samsung32; Sharp — пока нет.
 - **Рядом есть ученик или коллега, который настроит пульт за пару минут.** Это снимает главный барьер,
   ручной ввод кода.
 
@@ -77,9 +77,10 @@ segmentation.md, behaviour-change.md §8, §10). Предыдущий разбо
    учительские группы, ведущая на этот лендинг; порог успеха `[РЕШИТЬ]`, например ≥ 5 % посетителей
    оставили email и бренд проектора.
 2. **Коды из открытой базы работают на реальных проекторах** → проверить 5 брендов (Epson, BenQ,
-   Optoma, Acer, ViewSonic) в школе или ульпане до Kickstarter. Сейчас коды взяты только из базы Flipper-IRDB.
+   Optoma, Acer, ViewSonic) в школе или ульпане до Kickstarter. Коды Optoma (из руководств) работают на проекторе;
+   остальных брендов в списке пока нет, их коды — из Flipper-IRDB, не проверены.
 3. **Ученик настроит пульт за 1 минуту без подсказок** → дать трём ученикам или студентам брелок и
-   ссылку, засечь время. Предпосылка: на странице настройки есть выбор проектора из списка.
+   ссылку, засечь время. Список на странице есть, но пока только Optoma.
 
 ---
 
@@ -161,8 +162,8 @@ use any laptop for those two minutes.
 
 *Возможности здесь — доказательство, а не главное сообщение. «Ask any student» снимает страх «я не разберусь»
 (решение владельца). Ограничение Safari названо сразу: это реальный барьер, скрывать его нельзя.
-Шаг 2 требует списка «бренд → модель → код» на странице настройки — сейчас коды вводятся вручную.
-Без списка обещание «1 минута» не выполняется (communication.md §9).*
+Список «тип → бренд → модель → кнопка» на странице есть (`web/devices.js`), пока проекторы Optoma и телевизор
+Panasonic. Для других брендов код вводится вручную — для них обещание «1 минута» не выполняется (communication.md §9).*
 
 ### Блок 6. Will it work with my projector? (интерактивный блок)
 
@@ -179,14 +180,15 @@ use any laptop for those two minutes.
 | ViewSonic | ✅ Works. The code depends on the series. |
 | NEC | ✅ Works. Separate ON and STANDBY codes. |
 | Hitachi / Maxell, Casio, Canon, InFocus, Vivitek, Promethean, Dell | ✅ Works (code from public databases). |
-| Sony, Panasonic, Sharp, Samsung | ❌ Not yet: these use a different infrared signal. |
+| Sony, Panasonic, Samsung | ✅ Works (code from public databases). |
+| Sharp | ❌ Not yet: Sharp uses a different infrared signal. |
 | Other / not sure | Tell us the model below and we'll check it for you. |
 
 **Under the result:** Want us to confirm your exact model? Leave your email and the model on the sticker.
 
 *Это вкус момента «ага» прямо на лендинге и одновременно лид-магнит для работы, предшествующей покупке
-(«подойдёт ли мне?»). Источник кодов — Flipper-IRDB (лицензия CC0). Решение владельца: пока писать
-«работает». На железе коды не проверены — риск закрывает гарантия возврата.*
+(«подойдёт ли мне?»). Источник кодов — руководства Optoma и Flipper-IRDB (лицензия CC0). Решение владельца: пока
+писать «работает». На проекторе проверены коды Optoma, остальные — нет; риск закрывает гарантия возврата.*
 
 ### Блок 7. Why the usual fixes don't work
 
@@ -272,34 +274,7 @@ with your projector. We'll also check your projector model.
 
 ## 4. Промпт для Base44
 
-Вставить в чат нового приложения Base44:
-
-```
-Build a one-page marketing landing for "UlpanIR" — a two-button keychain infrared remote that turns a classroom
-projector on and off. Audience: teachers and lecturers. Language: English. Goal: collect a Kickstarter waitlist.
-
-Style: clean, friendly, classroom feel; large readable type; mobile-first; one accent color; sticky
-"Join the waitlist" button on mobile. No login for visitors.
-
-Sections in this exact order, with the exact copy I paste below:
-1 Hero, 2 What it does, 3 Sound familiar, 4 What you get (before/after table), 5 How it works (3 steps),
-6 "Check your projector" interactive block, 7 Why the usual fixes don't work, 8 Questions teachers ask (accordion),
-9 The result + founder quote, 10 Waitlist form, 11 FAQ (accordion). Repeat the CTA button after sections 1, 4, 6, 9.
-
-Section 6: a dropdown of brands. Store brands in an entity "ProjectorBrand" (name, status: works | not_yet | unknown,
-message). On select, show the message with a ✅ or ❌ icon, then a link "Confirm my exact model" that scrolls to the form
-and pre-fills the brand.
-
-Section 10: entity "WaitlistSignup" (email required, role: Teacher|Lecturer|School IT|Other required,
-projector_brand required, projector_model optional, department_pack boolean, created_at). Validate email.
-After submit show: "You're on the list. Know a colleague who keeps losing the remote? Send them this page." with a
-copy-link button. Add basic analytics events: cta_click, brand_checked (with brand), signup.
-
-Footer: link "Setup page" → https://dontsovcmc.github.io/UlpanIR/ , link to GitHub repo.
-SEO: title "UlpanIR — your own projector remote, on your keys"; meta description = the hero subheadline.
-```
-
-Затем вставить текст блоков из раздела 3 без курсивных пояснений и строк с `[ЗАМЕРИТЬ]` / `[РЕШИТЬ]`.
+`base44_prompt.md`.
 
 ---
 
@@ -334,7 +309,6 @@ SEO: title "UlpanIR — your own projector remote, on your keys"; meta descripti
   [EduGeek 174889](https://www.edugeek.net/forums/topic/174889-projector-remotes-going-missing-from-room/),
   [EduGeek 199362](https://www.edugeek.net/forums/how-do-you-do/199362-how-prevent-loss-projector-remotes-classrooms.html),
   [EduGeek 62742](https://www.edugeek.net/forums/av-multimedia-related/62742-projector-remote-control-security.html)
-  (цитаты получены из выдачи поисковика: сайт отдал 403, открыть вручную до публикации).
 - Epson не сертифицирует универсальные пульты: [Epson FAQ](https://epson.com/faq/SPT_V11H335120~faq-150425).
 - Выключение двойным нажатием: [Epson](https://files.support.epson.com/docid/cpd5/cpd59747/source/basic_use/tasks/projector_turn_off_blue_power_light.html),
   [BenQ](https://www.manualslib.com/manual/1040667/Benq-Mh741.html?page=44), [Optoma](https://www.manualslib.com/manual/2913865/Optoma-Zu920t.html?page=26).
