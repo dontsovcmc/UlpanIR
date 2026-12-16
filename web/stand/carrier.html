@@ -136,7 +136,7 @@
   <section class="card">
     <h2>Чего ждать</h2>
     <ul>
-      <li>Частота — протокола кнопки: NEC, Samsung, LG — 38 кГц (период 26,3 мкс), RC5/RC6 — 36 кГц, Sony — 40 кГц. Допуск
+      <li>Частота — протокола кнопки: NEC, Samsung, LG — 38 кГц (период 26,3 мкс), RC5/RC6 — 36 кГц, Kaseikyo (Panasonic) — 36,7 кГц, Sony — 40 кГц. Допуск
         приёмника — около ±2 %; дальше дальность заметно падает.</li>
       <li>Ключ открыт — около трети периода (33 %): так задано в прошивке (<code>firmware/src/ir_timing.c</code>).</li>
       <li>Длинный заголовок NEC (9 мс) стенд обрезает до 96 периодов — на частоту это не влияет.</li>
@@ -180,6 +180,8 @@ async function readLoop() {
 $('#connect').addEventListener('click', async () => {
   try {
     port = await navigator.serial.requestPort({ filters: [{ usbVendorId: ESPRESSIF }] });
+    // a failed attempt of this very page may have left the port open: close it first, or Chrome says "busy"
+    if (port.readable || port.writable) await port.close().catch(() => {});
     await port.open({ baudRate: 115200 });
     writer = port.writable.getWriter();
     readLoop();
@@ -189,6 +191,8 @@ $('#connect').addEventListener('click', async () => {
   } catch (e) {
     if (e?.name === 'NotFoundError') return; // окно выбора порта закрыли
     console.warn('serial', e);
+    writer?.releaseLock?.(); writer = null;
+    await port?.close().catch(() => {}); // the next press starts clean
     state(e?.name === 'InvalidStateError' || e?.name === 'NetworkError'
       ? 'Порт стенда занят другой программой (монитор порта, вторая вкладка): закройте её и нажмите «Подключить стенд» снова.'
       : 'Не удалось подключить стенд: выньте и вставьте USB-кабель Super Mini и нажмите «Подключить стенд» снова.', 'err');
@@ -196,7 +200,8 @@ $('#connect').addEventListener('click', async () => {
 });
 
 function verdict(hz) {
-  const near = [36000, 38000, 40000, 56000].reduce((a, b) => (Math.abs(b - hz) < Math.abs(a - hz) ? b : a));
+  const near = [36000, 36700, 38000, 40000, 56000].reduce( // 36,7 кГц — Kaseikyo (Panasonic)
+    (a, b) => (Math.abs(b - hz) < Math.abs(a - hz) ? b : a));
   const dev = (hz - near) / near * 100;
   return { near, dev, ok: Math.abs(dev) <= 2 };
 }
