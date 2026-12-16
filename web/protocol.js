@@ -220,6 +220,8 @@ export const OTA = {
   chunkSmall: 12,       // fallback when the first big chunk is refused (MTU stayed 23): 3 + 5 + 12 <= 23, slow
   slotSize: 208 * 1024, // firmware/src/slot.h
   minBatteryMv: 2700,   // owner's decision 15.12.2026: no update below 2.7 V
+  answerMs: 10_000,     // one write of the update: the remote answers in milliseconds (a 4 KB erase included);
+                        // a remote that keeps silent must not leave the page hanging on "Downloading" (16.12.2026)
 };
 export const SLOT_NAMES = ['A', 'B'];
 
@@ -260,6 +262,15 @@ export function updatePlan(status, latest) {
   const plan = { slot, slotName: name, ...latest.slots[name] };
   plan.state = Math.round(status.batteryV * 1000) < OTA.minBatteryMv ? 'lowBattery' : 'available';
   return plan;
+}
+
+/** The promise, or a TimeoutError after ms (errorReason → 'whyTimeout'). The operation itself is not cancelled. */
+export function withTimeout(promise, ms) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' })), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 export function hexToBytes(h) {
