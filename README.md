@@ -70,6 +70,21 @@ https://dontsovcmc.github.io/UlpanIR/
 5. `add-test-stand` — стенд на ESP32-C6: прошивка и проверка платы.
 6. `add-ir-learning` — обучение по ИК чужого пульта (отложено).
 
+## Схема и плата
+
+Плата UlpanIR v0.1 (01.12.2026). Источник — проект EasyEDA `hardware/easyeda/`, схема в PDF и SVG — `hardware/schematic/`,
+производственные файлы — `hardware/fab/`. Нажмите на схему, чтобы открыть PDF.
+
+[<img src="hardware/schematic/UlpanIR_schematic_easyeda.png" width="900" alt="Схема UlpanIR v0.1">](hardware/schematic/UlpanIR_schematic_easyeda.pdf)
+
+Плата сверху: кнопки SW1 и SW2, ИК-светодиоды LED1 и LED2 справа, гребёнка J1 для прошивки внизу.
+
+<img src="hardware/pcb_versions/v0.1_top_2026-12-01.png" width="500" alt="Плата v0.1, вид сверху">
+
+Плата снизу (зеркально, как видно снизу).
+
+<img src="hardware/pcb_versions/v0.1_bottom_2026-12-01.png" width="500" alt="Плата v0.1, вид снизу">
+
 ## Структура
 
 | Путь | Что |
