@@ -274,8 +274,11 @@ static uint8_t batt_calc(uint16_t adc) { /* battservice.c has an ADC stub; the l
     return batt_percent;
 }
 
-/* ---- advertising: flags, appearance, HID and battery services; name in the scan response ---- */
-static uint8_t adv_data[3 + 4 + 6];
+/* ---- advertising: flags, appearance, HID and battery services and the name; the name also in the scan response ----
+ * The name must be in the advertising packet itself: macOS lists a device by it and shows "Bluetooth Device" until it
+ * connects when the name is only in the scan response (seen 16.12.2026, firmware 0.7.0). */
+static uint8_t adv_data[3 + 4 + 6 + 2 + PROTO_NAME_LEN];
+_Static_assert(sizeof(adv_data) <= 31, "legacy advertising data is at most 31 bytes");
 static uint8_t scan_rsp[2 + PROTO_NAME_LEN];
 static uint8_t device_name[GAP_DEVICE_NAME_LEN];
 
@@ -287,8 +290,10 @@ static void build_adv(uint16_t appearance) {
     uint8_t a[] = {2, GAP_ADTYPE_FLAGS, GAP_ADTYPE_FLAGS_GENERAL | GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED,
                    3, GAP_ADTYPE_APPEARANCE, LO_UINT16(appearance), HI_UINT16(appearance),
                    5, GAP_ADTYPE_16BIT_COMPLETE, LO_UINT16(HID_SERV_UUID), HI_UINT16(HID_SERV_UUID),
-                   LO_UINT16(BATT_SERV_UUID), HI_UINT16(BATT_SERV_UUID)};
-    tmos_memcpy(adv_data, a, sizeof(adv_data));
+                   LO_UINT16(BATT_SERV_UUID), HI_UINT16(BATT_SERV_UUID), 1 + PROTO_NAME_LEN,
+                   GAP_ADTYPE_LOCAL_NAME_COMPLETE};
+    tmos_memcpy(adv_data, a, sizeof(a));
+    tmos_memcpy(adv_data + sizeof(a), name, PROTO_NAME_LEN);
     scan_rsp[0] = 1 + PROTO_NAME_LEN;
     scan_rsp[1] = GAP_ADTYPE_LOCAL_NAME_COMPLETE;
     tmos_memcpy(scan_rsp + 2, name, PROTO_NAME_LEN);
