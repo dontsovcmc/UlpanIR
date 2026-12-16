@@ -53,6 +53,7 @@ https://dontsovcmc.github.io/UlpanIR/
 | `firmware/` | прошивка CH592F |
 | `web/` | страница настройки |
 | `stand/` | тестовый стенд на ESP32-C6 Super Mini: прошивка CH592F по RVSWD и проверки платы |
+| `utils/ble-range/` | служебный замер дальности Bluetooth: ESP32-C6 подключается к двум пультам/селфи-кнопкам, страница показывает RSSI каждого нажатия |
 | `hardware/` | плата: проект EasyEDA (`easyeda/`), схема (`schematic/`), Gerber (`fab/`), версии разводки (`pcb_versions/`), корпус-донор (`enclosure.md`) |
 | `docs/indicator.md` | когда и как горит индикатор пульта: все режимы |
 | `docs/history.md` | история решений и изменений планов |
