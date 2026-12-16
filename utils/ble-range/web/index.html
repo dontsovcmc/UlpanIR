@@ -164,7 +164,8 @@ const ready = (on) => { $('#scan').disabled = $('#forget').disabled = !on; };
 
 // ---- события приёмника ----
 function onEvent(e) {
-  if (e.ev === 'hello') { clearTimeout(helloTimer); slots.fill(null); renderCards(); // живые связи придут следом событиями connected status(`Приёмник на связи (прошивка ${e.fw})`, 'ok'); ready(true); $('#port').textContent = 'Приёмник подключён'; }
+  if (e.ev === 'hello') { clearTimeout(helloTimer); slots.fill(null); renderCards(); // живые связи придут следом событиями connected
+    status(`Приёмник на связи (прошивка ${e.fw}).`, 'ok'); ready(true); }
   else if (e.ev === 'found') { found = found.filter((f) => f.addr !== e.addr); found.push(e); renderFound(); }
   else if (e.ev === 'scan_done') {
     $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound();
@@ -201,20 +202,37 @@ function portError(e, opening) {
   if (opening) return 'Порт занят другой программой: закройте монитор порта (PlatformIO, Arduino), другую вкладку с этой страницей или скрипт, и нажмите «Подключить приёмник» ещё раз.';
   return 'Приёмник отключился от USB. Вставьте его и нажмите «Подключить приёмник».';
 }
-let helloTimer = 0;
+let helloTimer = 0, reader = null;
+// Кнопка приёмника всегда говорит, что сейчас: подключить / выбор порта в окне браузера / отключить.
+function portButton(state) {
+  const b = $('#port');
+  b.disabled = state === 'choosing';
+  b.classList.toggle('primary', state === 'idle');
+  b.textContent = { idle: 'Подключить приёмник (USB)', choosing: 'Выберите порт в окне браузера…', open: 'Отключить приёмник' }[state];
+}
+async function onPortButton() {
+  if (port) { // подключён или ждёт ответа: отключить
+    status('Отключаю приёмник…');
+    try { await reader?.cancel(); } catch { /* порт уже пропал */ }
+    return;
+  }
+  await openPort();
+}
 async function openPort() {
+  portButton('choosing');
+  status('Над страницей открылось окно браузера: выберите в нём «USB JTAG/serial debug unit» и нажмите «Подключиться».');
+  let p;
   try {
-    port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); // Espressif USB Serial/JTAG
-  } catch (e) { status(portError(e, true), 'err'); return; }
-  try {
-    await port.open({ baudRate: 115200 });
-  } catch (e) { status(portError(e, true), 'err'); return; }
+    p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); // Espressif USB Serial/JTAG
+    await p.open({ baudRate: 115200 });
+  } catch (e) { portButton('idle'); status(portError(e, true), 'err'); return; }
+  port = p;
   writer = port.writable.getWriter();
-  $('#port').disabled = true;
+  portButton('open');
   status('Порт открыт, жду ответа приёмника…');
   send('hello');
-  helloTimer = setTimeout(() => status('Приёмник молчит. Похоже, на ESP32-C6 другая прошивка: прошейте её командой make -C utils/ble-range flash и подключите заново.', 'err'), 3000);
-  const reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
+  helloTimer = setTimeout(() => status('Приёмник не отвечает. Нажмите «Отключить приёмник», выньте ESP32-C6 из USB, вставьте снова и подключите. Не помогло — прошейте его: make -C utils/ble-range flash.', 'err'), 3000);
+  reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   try {
     for (;;) {
@@ -228,16 +246,19 @@ async function openPort() {
       }
     }
   } catch (e) { status(portError(e, false), 'err'); }
+  const byButton = $('#portStatus').textContent === 'Отключаю приёмник…';
   clearTimeout(helloTimer);
+  try { reader.releaseLock(); } catch { /* уже отпущен */ }
   try { writer.releaseLock(); await port.close(); } catch { /* порт уже пропал */ }
-  writer = null; port = null;
-  $('#port').disabled = false; $('#port').textContent = 'Подключить приёмник (USB)';
+  writer = null; port = null; reader = null;
+  portButton('idle');
+  if (byButton) status('Приёмник отключён.');
   ready(false); slots.fill(null); renderCards(); renderFound();
 }
 
 // ---- кнопки ----
 if (!('serial' in navigator)) { $('#noSerial').hidden = false; $('#port').disabled = true; }
-$('#port').addEventListener('click', openPort);
+$('#port').addEventListener('click', onPortButton);
 $('#scan').addEventListener('click', () => { found = []; $('#devStatus').hidden = true; renderFound(); $('#scan').disabled = true; $('#scan').textContent = 'Ищу…'; send('scan 5'); });
 $('#forget').addEventListener('click', () => send('forget'));
 $('#all').addEventListener('change', renderFound);
