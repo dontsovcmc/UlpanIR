@@ -1,6 +1,7 @@
 #include "core/stand.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "core/crc32.h"
@@ -92,6 +93,7 @@ void Stand::execute(char *line) {
   if (!strcmp(name, "lines")) return cmd_lines(argv[1]);
   if (!strcmp(name, "power")) return cmd_power();
   if (!strcmp(name, "ir")) return cmd_ir(argv[1]);
+  if (!strcmp(name, "carrier")) return cmd_carrier(argv[1]);
   if (!strcmp(name, "chip")) return cmd_chip();
   if (!strcmp(name, "flash")) return cmd_flash(argv[1], argv[2]);
   if (!strcmp(name, "erase")) return cmd_erase(argv[1]);
@@ -183,6 +185,26 @@ void Stand::cmd_ir(char *mode) {
     return d_.out.reply("ir: выкл");
   }
   d_.out.reply("ir: неизвестный режим: %s", m);
+}
+
+// Несущая на площадке IRK пульта (провод к выводу стенда): ждать пачки ms миллисекунд — за это время нажать
+// кнопку пульта — и разобрать частоту и долю периода с открытым ключом.
+void Stand::cmd_carrier(char *ms) {
+  if (!d_.carrier.available()) return d_.out.reply("carrier: нет вывода под площадку IRK на этой плате стенда");
+  uint32_t t = CARRIER_DEFAULT_MS;
+  if (ms) {
+    char *end;
+    unsigned long v = strtoul(ms, &end, 10);
+    if (*end || v == 0 || v > CARRIER_MAX_MS) return d_.out.reply("carrier: время 1–%lu мс", (unsigned long)CARRIER_MAX_MS);
+    t = (uint32_t)v;
+  }
+  static uint8_t level[CARRIER_MAX_DUR];
+  static uint32_t ticks[CARRIER_MAX_DUR];
+  d_.out.reply("carrier: жду %lu мс — нажмите кнопку пульта", (unsigned long)t);
+  size_t n = d_.carrier.capture(level, ticks, CARRIER_MAX_DUR, t);
+  char line[160];
+  carrier_format(carrier_stats(level, ticks, n, CARRIER_TICK_HZ), line, sizeof line);
+  d_.out.reply("%s", line);
 }
 
 // ---------------------------------------------------------------- отладка CH592

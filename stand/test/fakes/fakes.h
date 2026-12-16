@@ -238,6 +238,22 @@ class FakeMem : public core::Memory {
   size_t free_total() override { return 392 * 1024; }
 };
 
+// Несущая: заранее заготовленные длительности.
+class FakeCarrier : public core::CarrierProbe {
+ public:
+  bool has_pin = true;
+  std::vector<uint8_t> level;
+  std::vector<uint32_t> ticks;
+  uint32_t asked_ms = 0;
+  bool available() override { return has_pin; }
+  size_t capture(uint8_t *l, uint32_t *t, size_t cap, uint32_t timeout_ms) override {
+    asked_ms = timeout_ms;
+    size_t n = ticks.size() < cap ? ticks.size() : cap;
+    for (size_t i = 0; i < n; i++) { l[i] = level[i]; t[i] = ticks[i]; }
+    return n;
+  }
+};
+
 // Стенд целиком на поддельном железе.
 struct Rig {
   Journal j;
@@ -251,7 +267,8 @@ struct Rig {
   FakeBle ble{j};
   core::IrGate ir;
   FakeMem mem;
-  core::Stand stand{core::Deps{console, reader, io, lines, adc, debug, ble, ir, mem, "0.1.0"}};
+  FakeCarrier carrier;
+  core::Stand stand{core::Deps{console, reader, io, lines, adc, debug, ble, ir, mem, carrier, "0.1.0"}};
 
   // Выполнять команды, пока вход не опустел, и ещё одну паузу.
   void run() {

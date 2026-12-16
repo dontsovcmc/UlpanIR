@@ -13,6 +13,7 @@
 #define PIN_VBAT_SW 5   // J1.8 VBAT_SW, АЦП1
 #define PIN_LOG_RX 44   // J1.6 TX пульта (PA9): UART1 115200 8N1; контакт «RX» платы
 #define PIN_IR 43       // выход ИК-приёмника: RMT RX; контакт «TX» платы (ROM-лог при сбросе — только выход, безвреден)
+// PIN_IRK нет: свободных выводов не осталось, `#carrier` на S3 не работает
 #else
 #define PIN_BTN_A 2     // J1.1 BTNB_N, кнопка A (SW1): только 0 или вход
 #define PIN_BTN_B 1     // J1.2 BTNA_N, кнопка B (SW2): только 0 или вход
@@ -21,4 +22,5 @@
 #define PIN_LOG_RX 4    // J1.6 TX пульта (PA9): приём лога UART1 115200 8N1, без подтяжки
 #define PIN_VBAT_SW 0   // J1.8 VBAT_SW: АЦП, встроенная подтяжка к земле разряжает C4
 #define PIN_IR 3        // выход ИК-приёмника 38 кГц: RMT RX
+#define PIN_IRK 5       // площадка IRK пульта (сток Q4): `#carrier`, RMT RX 80 МГц, встроенная подтяжка к 3V3
 #endif
