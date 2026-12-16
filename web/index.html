@@ -136,6 +136,7 @@
   .rows { display: grid; }
   .row { display: grid; grid-template-columns: 40px 170px 1fr; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid #E3E8ED; }
   .row:first-child { border-top: 0; }
+  .row.keyrow { grid-template-columns: 40px 1fr; } /* Bluetooth: иконка и список в одну строку, без подписи */
   .ico { width: 40px; height: 40px; border-radius: 11px; background: var(--well); border: 1px solid var(--hair); display: grid; place-items: center; color: var(--ink); }
   .ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .row > span { font-size: 15px; color: var(--steel); }
@@ -239,6 +240,7 @@
     .row { grid-template-columns: 40px 1fr; gap: 6px 12px; }
     .findrow, .models3.under { padding-left: 0; }
     .row select { grid-column: 1 / -1; }
+    .row.keyrow select { grid-column: 2; }
     .manual .three { grid-template-columns: 1fr; }
     .modes { grid-template-columns: 1fr; }
     .panel { padding: 18px; }
@@ -331,7 +333,7 @@
       </div>
       <template id="panelTpl">
         <div class="rows ble-only">
-          <div class="row"><span class="ico" data-ico="key"></span><span data-i18n="keyLabel"></span><select data-key></select></div>
+          <div class="row keyrow"><span class="ico" data-ico="key"></span><select data-key data-i18n-label="keyLabel"></select></div>
         </div>
         <div class="rows ir-only">
           <div class="row"><span class="ico" data-ico="type"></span><span data-i18n="deviceType"></span><select data-pick="type"></select></div>
