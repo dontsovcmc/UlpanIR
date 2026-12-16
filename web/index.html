@@ -176,7 +176,12 @@
   #finder .fmode select { flex: 1; min-width: 0; }
   #finder .fvar { font-weight: 600; margin: 0 0 4px; }
   #finder .dlg-row { flex-wrap: wrap; margin-top: 12px; }
-  #finderClose { margin-left: auto; } /* «Close» / «Done» at the right edge; «Yes» and «No» side by side */
+  #finderClose { margin-left: auto; } /* «Done» at the right edge; «Yes» and «No» side by side */
+  #finder { position: fixed; } /* the × sits in its top right corner */
+  #finder .ftitle { margin-top: 0; padding-right: 40px; }
+  .xclose { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--steel); }
+  .xclose:hover { background: var(--well); color: var(--ink); }
+  .xclose svg { width: 22px; height: 22px; }
   #finderYes, #finderNo { min-width: 150px; height: 54px; font-size: 18px; font-weight: 600; }
   /* «Send»: an IR pulse to the right of the button each time the remote sends */
   #finder .dlg-row.send { align-items: center; flex-wrap: nowrap; }
@@ -343,7 +348,8 @@
 </dialog>
 
 <dialog id="finder">
-  <p><b data-i18n="finderTitle"></b></p>
+  <button type="button" class="xclose" id="finderX" data-i18n-label="finderBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <p class="ftitle"><b data-i18n="finderTitle"></b></p>
   <div id="finderPrep"><!-- once, before the first code: get ready and pick the button to try -->
     <ol><li data-i18n="finderStep1"></li><li data-i18n="finderStep2"></li></ol>
     <label class="fmode"><span data-i18n="finderCheckWith"></span> <select id="finderMode"></select></label>
@@ -360,7 +366,7 @@
     </div>
   </div>
   <p id="finderResult" hidden></p>
-  <div class="dlg-row"><button id="finderAgain" data-i18n="finderAgain" hidden></button><button id="finderClose" data-i18n="finderBack"></button></div>
+  <div class="dlg-row"><button id="finderAgain" data-i18n="finderAgain" hidden></button><button id="finderClose" data-i18n="finderDone" hidden></button></div>
 </dialog>
 
 <script type="module">
@@ -760,7 +766,7 @@ function renderFinder() {
   $('#finderVariant').hidden = $('#finderModels').hidden = prep || F.result === 'notFound';
   $('#finderResult').hidden = !done;
   $('#finderAgain').hidden = F.result !== 'notFound';
-  $('#finderClose').textContent = tr(F.result === 'found' ? 'finderDone' : 'finderBack');
+  $('#finderClose').hidden = F.result !== 'found'; // «Done» after a find; otherwise the × closes
   if (prep) return;
   if (done) {
     if (F.result === 'found') {
@@ -840,6 +846,7 @@ $('#finderMode').addEventListener('change', () => { F.mode = $('#finderMode').va
 $('#finderStart').addEventListener('click', () => { F.stage = 'run'; renderFinder(); });
 $('#finderAgain').addEventListener('click', () => { Object.assign(F, { stage: 'prep', i: 0, sent: false, result: null }); renderFinder(); });
 $('#finderClose').addEventListener('click', () => $('#finder').close());
+$('#finderX').addEventListener('click', () => $('#finder').close());
 $('#finder').addEventListener('close', () => { F = null; });
 for (const k of ['a', 'b']) panelOf(k).querySelector('[data-find]').addEventListener('click', () => openFinder(k));
 
