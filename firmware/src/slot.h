@@ -1,4 +1,4 @@
-/* Two application slots A/B and the record that says which one runs (openspec/changes/add-web-fw-update,
+/* Two application slots A/B and the record that says which one runs (openspec/changes/archive/2026-12-16-add-web-fw-update,
  * design.md, decisions 1 and 3). Pure logic, no hardware access: used by the bootloader (boot/boot.c), the
  * application (confirm at start, OTA) and the host tests.
  *
