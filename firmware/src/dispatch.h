@@ -1,6 +1,6 @@
 /* What to output for a button action given the stored settings (add-remote-config, docs/ir_protocols.md).
- * Pure logic: the caller sends the frame, the repeat code or, for a button without a code, the same
- * indicator flash with no IR (one flash per would-be frame). */
+ * Pure logic: the caller sends the frame, the repeat code or, for a button without a code, a double flash of
+ * the indicator with no IR — once per press, nothing while the button is held. */
 #ifndef DISPATCH_H
 #define DISPATCH_H
 #include "remote.h"
@@ -13,8 +13,7 @@ typedef struct {
     bool new_press;     /* OUT_FRAME of a new press: RC5/RC6 flip the toggle bit */
 } out_t;
 
-/* Repeat period and minimum frames of each button from its protocol; a button without a code flashes
- * every IR_PERIOD_DEFAULT_MS. */
+/* Repeat period and minimum frames of each button from its protocol (a button without a code: the defaults). */
 void dispatch_remote_cfg(const settings_t *s, remote_cfg_t *cfg);
 out_t dispatch_action(const settings_t *s, action_t a);
 #endif

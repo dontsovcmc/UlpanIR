@@ -18,11 +18,25 @@
 static ir_frame_t frame;
 static bool toggle; /* RC5/RC6 toggle bit of the current press */
 
+/* Button without a code: the indicator goes «blink-blink» — 80 ms on, 120 ms off, 80 ms on — and no IR.
+ * Built as an LED-only frame of 25 + 30 + 25 ms (a duration must fit 16 bits of half-microseconds), sent twice
+ * with a 200 ms period; the LED stays on for the whole frame. */
+#define NOCODE_FLASH_HALF_US 50000u /* 25 ms */
+#define NOCODE_PERIOD_MS     200
+static void flash_no_code(void) {
+    ir_frame_begin(&frame, IR_CARRIER_HZ);
+    ir_frame_add(&frame, true, NOCODE_FLASH_HALF_US);
+    ir_frame_add(&frame, false, 60000u); /* 30 ms, still lit: the LED follows the frame, not its marks */
+    ir_frame_add(&frame, true, NOCODE_FLASH_HALF_US);
+    ir_frame_end(&frame);
+    ir_tx_start_repeated(&frame, false, 2, NOCODE_PERIOD_MS);
+}
+
 static void send(const out_t *o) {
     int err;
     if (o->kind == OUT_UNASSIGNED) {
-        button_code_t none = {true, IRP_NEC, 0, 0};
-        err = ir_encode(&none, false, &frame); /* only the duration of a full frame is used */
+        flash_no_code();
+        return;
     } else if (o->kind == OUT_REPEAT) {
         err = ir_encode_repeat(&o->code, &frame);
     } else {
@@ -34,7 +48,7 @@ static void send(const out_t *o) {
             o->code.command);
         return;
     }
-    ir_tx_start(&frame, o->kind != OUT_UNASSIGNED); /* no code: indicator flash, no IR */
+    ir_tx_start(&frame, true);
 }
 
 /* Low battery after release: the indicator fades out over total_ms (software PWM, 2 ms period).
@@ -99,7 +113,7 @@ int main(void) {
         if (o.kind != OUT_NONE && !ir_tx_busy()) {
             /* every protocol's frame is shorter than its period (docs/ir_protocols.md): busy here means a missed tick */
             if (o.kind == OUT_UNASSIGNED)
-                LOG("%lu ms: %c has no code: flash, no IR", now, a.button == BTN_A ? 'A' : 'B');
+                LOG("%lu ms: %c has no code: double flash, no IR", now, a.button == BTN_A ? 'A' : 'B');
             else if (o.kind == OUT_REPEAT)
                 LOG("%lu ms: %c %s repeat code", now, a.button == BTN_A ? 'A' : 'B', ir_protocol(o.code.protocol)->name);
             else

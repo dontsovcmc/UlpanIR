@@ -59,7 +59,7 @@ static void test_unassigned_and_other_actions(void) {
     settings_t s = two(IRP_NEC, IRP_NEC);
     s.b.assigned = false;
     CHECK(dispatch_action(&s, PRESS_B).kind == OUT_UNASSIGNED);
-    CHECK(dispatch_action(&s, HOLD_B).kind == OUT_UNASSIGNED); /* one flash per would-be frame */
+    CHECK(dispatch_action(&s, HOLD_B).kind == OUT_NONE); /* double flash once per press, nothing while held */
     action_t none = {ACT_NONE, BTN_NONE}, stop = {ACT_STOP, BTN_NONE}, cfg = {ACT_CONFIG, BTN_NONE};
     CHECK(dispatch_action(&s, none).kind == OUT_NONE);
     CHECK(dispatch_action(&s, stop).kind == OUT_NONE);

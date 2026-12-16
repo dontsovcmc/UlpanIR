@@ -23,8 +23,9 @@
 //   Freeze 06, Vol+ 8C, Vol− 8F, Mute 52, Source C3.
 // install — ZH406 (0175fd81-….pdf p.67), ZU506, ZH606e, ZU607T: Power on 02, off 2E, AV mute 03, Freeze 06, Vol+ 09,
 //   Vol− 0C, Source 18; W515/EH515/EH515T/X515 (94ad48de-…): the same without Freeze. Remote ID can change byte 2.
-// UHZ45 (f1025b66-….pdf p.47): Power on 02, Vol+ 8C, Vol− 8F, Mute 52, Source C3 — Flipper-IRDB gives other codes;
-//   the manual wins. UHD55 (a2ccc527-….pdf p.69): Power on/off 71, Vol+ 09, Vol− 0C, Mute 52, Source 18.
+// UHZ45 (f1025b66-….pdf p.47): Power 02, Vol+ 8C, Vol− 8F, Mute 52, Source C3 — Flipper-IRDB gives other codes;
+//   the manual wins. The table calls 02 “Power on” but has no Power off row, and the UHZ45 remote has one power key
+//   that switches the projector on and off (owner, 16.12.2026) — so 02 is the on/off toggle, as on the laser models. UHD55 (a2ccc527-….pdf p.69): Power on/off 71, Vol+ 09, Vol− 0C, Mute 52, Source 18.
 //   UHD38/UHD35/UHD38x/UHD35x: Power on 02, off 2E, Mute 52 (volume and source rows garbled — left out).
 // FF FF — ZW400UST (5b587e7b-….pdf p.22), ZH400UST/ZH500UST, ZW310STe/ZX310STe: Power E8, Blank BE, Freeze EC,
 //   Vol+ BD, Vol− F2, Input E0. Flipper-IRDB Optoma_IAR_Projector.ir has the same Power/Freeze/Vol codes.
@@ -54,7 +55,7 @@ const OPTOMA_SETS = {
   laser: { power: nec(0x02), blank: nec(0x03), freeze: nec(0x06), volUp: nec(0x8c), volDown: nec(0x8f), mute: nec(0x52), source: nec(0xc3) },
   install: { powerOn: nec(0x02), powerOff: nec(0x2e), blank: nec(0x03), freeze: nec(0x06), volUp: nec(0x09), volDown: nec(0x0c), source: nec(0x18) },
   installNoFreeze: { powerOn: nec(0x02), powerOff: nec(0x2e), blank: nec(0x03), volUp: nec(0x09), volDown: nec(0x0c), source: nec(0x18) },
-  uhz45: { powerOn: nec(0x02), volUp: nec(0x8c), volDown: nec(0x8f), mute: nec(0x52), source: nec(0xc3) },
+  uhz45: { power: nec(0x02), volUp: nec(0x8c), volDown: nec(0x8f), mute: nec(0x52), source: nec(0xc3) },
   uhd55: { power: nec(0x71), volUp: nec(0x09), volDown: nec(0x0c), mute: nec(0x52), source: nec(0x18) },
   uhd38: { powerOn: nec(0x02), powerOff: nec(0x2e), mute: nec(0x52) },
   ff: { power: ff(0xe8), blank: ff(0xbe), freeze: ff(0xec), volUp: ff(0xbd), volDown: ff(0xf2), source: ff(0xe0) },
