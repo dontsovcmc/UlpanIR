@@ -1,1 +1,7 @@
 openwch/ch592 d839fa17492cc62d29eef2d2b7e44a6725a23e32 (2026-11-26)
+
+BLE/Profile/: hiddev.c, battservice.c, devinfoservice.c, scanparamservice.c and their headers from
+EVT/EXAM/BLE/HID_Keyboard/Profile of the same commit, unchanged (add-ble-hid-modes). Profile/include/hidkbd.h is ours:
+an empty stand-in for the example's application header that hiddev.c includes. The HID service itself is ours
+(src/hid_service.c, after hidkbdservice.c and HID_Consumer/hidconsumerservice.c): the report map depends on the keys.
+BLE/HAL/SLEEP.c is not built: src/hal_sleep.c is the same code with an on/off switch.

@@ -1,4 +1,4 @@
-// UlpanIR BLE configuration protocol, settings block v2 (docs/ble_protocol.md, docs/ir_protocols.md): pure logic, no DOM, no Bluetooth.
+// UlpanIR BLE configuration protocol, settings block v3 (docs/ble_protocol.md, docs/ir_protocols.md): pure logic, no DOM, no Bluetooth.
 // Used by index.html and tested with `node --test web/test`.
 
 const uuid = (n) => `d5e8000${n}-b2f6-4b31-98c6-7923e11860fc`;
@@ -15,9 +15,28 @@ export const UUID = {
 // older firmware takes it as a ping).
 export const PING = { KEEP: 0, OFF: 1 };
 
-export const BLOCK_LEN = 15;
-export const VERSION = 2;
+export const BLOCK_LEN = 18;
+export const VERSION = 3; // firmware 0.6.0 and later; v2 (0.4.0-0.5.x) has no modes: the page asks to update
 const BUTTON_LEN = 7; // flags u8, address u32, command u16
+const OFF_A = 4, OFF_B = OFF_A + BUTTON_LEN; // after version, mode, key A, key B
+
+/** Mode of the whole remote: IR codes, or keys over Bluetooth (openspec add-ble-hid-modes). */
+export const MODE = { IR: 0, BLE: 1 };
+
+/** Keys of the Bluetooth mode: the same numbers and reports as firmware/src/hid_keys.c. name: i18n.js key suffix. */
+export const KEYS = { NEXT: 0, PREV: 1, SHUTTER: 2 };
+export const KEY_LIST = [
+  { id: KEYS.NEXT, name: 'Next', report: 'keyboard' },    // right arrow
+  { id: KEYS.PREV, name: 'Prev', report: 'keyboard' },    // left arrow
+  { id: KEYS.SHUTTER, name: 'Shutter', report: 'consumer' }, // volume up: phone cameras shoot
+];
+export const keyInfo = (id) => KEY_LIST.find((k) => k.id === id) ?? null;
+
+/** What the remote presents itself as: 'keyboard' with any arrow, 'remote' with shutters only (hid_kind in the
+ * firmware). A change of it makes the remote forget its pairing (docs/ble_protocol.md). */
+export function hidKind(keyA, keyB) {
+  return [keyA, keyB].some((k) => keyInfo(k)?.report === 'keyboard') ? 'keyboard' : 'remote';
+}
 
 // The remote answers only "ok" or "rejected" (0x80); the page checks the values itself and names the reason,
 // the remote writes its reason to the developer log (UART). Texts are keys of i18n.js.
@@ -50,16 +69,18 @@ export const PROTOCOLS = [
 export const protocolInfo = (id) => PROTOCOLS.find((p) => p.id === id) ?? null;
 const fits = (v, bits) => v >= 0 && v < 2 ** bits;
 
-/** Defaults of a clean remote: nothing assigned. */
+/** Defaults of a clean remote: IR mode, no codes; keys A = next slide, B = previous slide. */
 export function defaults() {
   const none = { assigned: false, protocol: IRP.NEC, address: 0, command: 0 };
-  return { a: { ...none }, b: { ...none } };
+  return { mode: MODE.IR, a: { ...none, key: KEYS.NEXT }, b: { ...none, key: KEYS.PREV } };
 }
 
 /** The firmware checks (settings_parse) plus form input: null if valid, else { key, params } of i18n.js. */
 export function validate(s) {
+  if (!Object.values(MODE).includes(s.mode)) return { key: 'errMode', params: {} };
   for (const k of ['a', 'b']) {
     const c = s[k], params = { button: k.toUpperCase() };
+    if (!keyInfo(c.key)) return { key: 'errKey', params };
     const p = protocolInfo(c.protocol);
     if (!p) return { key: 'errProtocol', params }; // the firmware checks it even for an unassigned button
     if (!c.assigned) continue;
@@ -80,8 +101,11 @@ function encodeButton(c, out, off) {
 export function encodeBlock(s) {
   const out = new Uint8Array(BLOCK_LEN);
   out[0] = VERSION;
-  encodeButton(s.a, out, 1);
-  encodeButton(s.b, out, 1 + BUTTON_LEN);
+  out[1] = s.mode;
+  out[2] = s.a.key;
+  out[3] = s.b.key;
+  encodeButton(s.a, out, OFF_A);
+  encodeButton(s.b, out, OFF_B);
   return out;
 }
 
@@ -96,12 +120,15 @@ function decodeButton(b, off) {
   };
 }
 
-/** Decodes a block read from the remote; throws Error(i18n key) on a block this page does not understand. */
+/** Decodes a block read from the remote; throws Error(i18n key) on a block this page does not understand.
+ * 'errOldFirmware': an older block (v2, firmware before 0.6.0) — the page offers the update instead of the buttons. */
 export function decodeBlock(bytes) {
   const b = bytes instanceof DataView ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : bytes;
+  if (b.length > 0 && b[0] < VERSION) throw new Error('errOldFirmware');
   if (b.length !== BLOCK_LEN) throw new Error('errBlockLength');
   if (b[0] !== VERSION) throw new Error('errBlockVersion');
-  return { a: decodeButton(b, 1), b: decodeButton(b, 1 + BUTTON_LEN) };
+  if (!Object.values(MODE).includes(b[1]) || !keyInfo(b[2]) || !keyInfo(b[3])) throw new Error('errBlockMode');
+  return { mode: b[1], a: { ...decodeButton(b, OFF_A), key: b[2] }, b: { ...decodeButton(b, OFF_B), key: b[3] } };
 }
 
 /** activeSlot: 0 (A) or 1 (B) from firmware 0.5.0; null for older firmware (6 bytes, no update over the air). */

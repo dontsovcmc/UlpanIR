@@ -1,8 +1,10 @@
-/* UlpanIR: button A/B -> IR frame of the button's protocol, repeated while held as the protocol does; codes from DataFlash settings;
- * both buttons 4 s -> BLE configuration mode. Button released and frame done -> power latch released
- * (low battery: the indicator fades out first). */
+/* UlpanIR. Mode "IR remote": button A/B -> IR frame of the button's protocol, repeated while held as the protocol does;
+ * codes from DataFlash settings; button released and frame done -> power latch released (low battery: the indicator
+ * fades out first). Mode "Bluetooth": keys to a laptop or phone (ble_hid.c). Both buttons 4 s -> BLE configuration
+ * mode, in both modes. */
 #include "battery.h"
 #include "ble_config.h"
+#include "ble_hid.h"
 #include "board.h"
 #include "config.h"
 #include "dispatch.h"
@@ -61,6 +63,7 @@ static bool fade_out(uint32_t total_ms, uint32_t *spent_ms) {
 
 int main(void) {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
+    bool sw_reset = SYS_GetLastResetSta() == RST_STATUS_SW;
     board_init();
     log_init();
     ir_tx_init();
@@ -78,6 +81,19 @@ int main(void) {
     }
 #endif
     log_settings(stored ? "settings" : "settings (flash empty or damaged)", &settings);
+
+    /* The Bluetooth session restarts the chip to enter the config mode (design.md decision 9): software reset with
+     * both buttons still down -> config mode at once. Other software resets come with the buttons released. */
+    if (sw_reset && btn_a_down() && btn_b_down()) {
+        LOG("restart with both buttons down -> config mode");
+        ble_config_run(&settings); /* does not return */
+    }
+    if (settings.mode == MODE_BLE) {
+#if !HAS_HOLD
+        while (!btn_a_down() && !btn_b_down()) mDelaymS(1); /* dev board: powered without a press, wait for one */
+#endif
+        ble_hid_run(&settings); /* does not return */
+    }
 
     remote_cfg_t cfg = {.debounce_ms = DEBOUNCE_MS, .config_hold_ms = CONFIG_HOLD_MS};
     dispatch_remote_cfg(&settings, &cfg);

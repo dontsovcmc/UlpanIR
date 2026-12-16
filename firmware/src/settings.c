@@ -6,7 +6,18 @@
 #define PROTO_MASK    0x0F
 #define FLAGS_USED    (FLAG_ASSIGNED | (PROTO_MASK << PROTO_SHIFT))
 
-void settings_defaults(settings_t *s) { memset(s, 0, sizeof(*s)); }
+#define OFF_MODE  1
+#define OFF_KEY_A 2
+#define OFF_KEY_B 3
+#define OFF_A     4
+#define OFF_B     (OFF_A + SETTINGS_BUTTON_LEN)
+
+void settings_defaults(settings_t *s) {
+    memset(s, 0, sizeof(*s));
+    s->mode = MODE_IR;
+    s->key_a = HID_KEY_NEXT;
+    s->key_b = HID_KEY_PREV;
+}
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -45,20 +56,28 @@ static void encode_button(const button_code_t *b, uint8_t *p) {
 }
 
 const char *settings_parse(const uint8_t *buf, size_t len, settings_t *out) {
-    if (len != SETTINGS_BLOCK_LEN) return "block length is not 15";
-    if (buf[0] != SETTINGS_VERSION) return "block version is not 2";
-    const char *err = check_button(buf + 1);
-    if (!err) err = check_button(buf + 1 + SETTINGS_BUTTON_LEN);
+    if (len != SETTINGS_BLOCK_LEN) return "block length is not 18";
+    if (buf[0] != SETTINGS_VERSION) return "block version is not 3";
+    if (buf[OFF_MODE] >= MODE_COUNT) return "unknown mode";
+    if (buf[OFF_KEY_A] >= HID_KEY_COUNT || buf[OFF_KEY_B] >= HID_KEY_COUNT) return "unknown key";
+    const char *err = check_button(buf + OFF_A);
+    if (!err) err = check_button(buf + OFF_B);
     if (err) return err;
-    out->a = decode_button(buf + 1);
-    out->b = decode_button(buf + 1 + SETTINGS_BUTTON_LEN);
+    out->mode = (remote_mode_t)buf[OFF_MODE];
+    out->key_a = (hid_key_t)buf[OFF_KEY_A];
+    out->key_b = (hid_key_t)buf[OFF_KEY_B];
+    out->a = decode_button(buf + OFF_A);
+    out->b = decode_button(buf + OFF_B);
     return NULL;
 }
 
 void settings_serialize(const settings_t *s, uint8_t out[SETTINGS_BLOCK_LEN]) {
     out[0] = SETTINGS_VERSION;
-    encode_button(&s->a, out + 1);
-    encode_button(&s->b, out + 1 + SETTINGS_BUTTON_LEN);
+    out[OFF_MODE] = (uint8_t)s->mode;
+    out[OFF_KEY_A] = (uint8_t)s->key_a;
+    out[OFF_KEY_B] = (uint8_t)s->key_b;
+    encode_button(&s->a, out + OFF_A);
+    encode_button(&s->b, out + OFF_B);
 }
 
 uint16_t settings_crc16(const uint8_t *data, size_t len) {

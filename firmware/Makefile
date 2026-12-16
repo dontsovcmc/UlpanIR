@@ -4,6 +4,8 @@
 #                                (also boot.bin, remote-A.bin, remote-B.bin; layout in src/slot.h)
 #   make BOARD=weact APP=blink
 #   make LOG=0                -> without the UART log (src/log.h)
+#   make SLEEP=0              -> Bluetooth session without sleep (debugger attaches; the current is milliamps)
+#   make HID_IDLE_MS=120000   -> Bluetooth session ends after 2 min without presses instead of 60 (power check)
 #   make TEST_CODES=1          -> clean chip uses test codes 0x32/0x02, 0x32/0x03 (IR checks before BLE)
 #   make test                 -> host unit tests (no hardware)
 #   make release              -> build/release/: slot images, full image, .sha256, latest.json (tools/release.py)
@@ -21,21 +23,24 @@ BOARD     ?= ulpanir
 APP       ?= remote
 TEST_CODES ?= 0
 LOG       ?= 1
+SLEEP     ?= 1
 
 CC      = $(TOOLCHAIN)gcc
 OBJCOPY = $(TOOLCHAIN)objcopy
 SIZE    = $(TOOLCHAIN)size
 
 SDK = vendor/ch592
-BUILD = build/$(BOARD)$(if $(filter 1,$(TEST_CODES)),-testcodes)$(if $(filter 0,$(LOG)),-nolog)
+BUILD = build/$(BOARD)$(if $(filter 1,$(TEST_CODES)),-testcodes)$(if $(filter 0,$(LOG)),-nolog)$(if $(filter 0,$(SLEEP)),-nosleep)$(if $(HID_IDLE_MS),-idle$(HID_IDLE_MS))
 LOG_DEF = $(if $(filter 1,$(LOG)),-DDEBUG=Debug_UART1)   # printf -> UART1 TX (PA9), src/log.h
 BOARD_DEF = $(if $(filter ulpanir,$(BOARD)),BOARD_ULPANIR,$(if $(filter weact,$(BOARD)),BOARD_WEACT,$(error BOARD must be ulpanir or weact)))
 
 BLE = $(SDK)/BLE
-BLE_INC = -I$(BLE)/LIB -I$(BLE)/HAL/include
-# no bonding storage; internal 32 kHz RC (no 32 kHz crystal on our PCB); ATT MTU up to 247 for the OTA chunks
-# (as in the SDK example BLE/BackupUpgrade_OTA)
-BLE_DEFS = -DBLE_SNV=0 -DCLK_OSC32K=1 -DBLE_BUFF_MAX_LEN=251
+BLE_INC = -I$(BLE)/LIB -I$(BLE)/HAL/include -I$(BLE)/Profile/include
+# Bond of the Bluetooth mode in DataFlash: SDK default place, offset 0x7000 = the last 4 KB block (design.md
+# decision 6), 256-byte block as in the SDK HID examples (on a CH592A the SDK erases the whole 4 KB block around it).
+# Internal 32 kHz RC (no 32 kHz crystal on our PCB), calibrated by the HAL; sleep between radio events, switched on
+# only in the Bluetooth session (src/hal_sleep.c); ATT MTU up to 247 for the OTA chunks (SDK BLE/BackupUpgrade_OTA).
+BLE_DEFS = -DBLE_SNV=1 -DCLK_OSC32K=1 -DBLE_BUFF_MAX_LEN=251 -DHAL_SLEEP=$(SLEEP) $(if $(HID_IDLE_MS),-DHID_IDLE_MS=$(HID_IDLE_MS))
 
 ARCH    = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -mno-save-restore
 CFLAGS  = $(ARCH) -Os -std=gnu11 -Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections -fno-common \
@@ -47,7 +52,8 @@ LDFLAGS = $(ARCH) -nostartfiles -Wl,--gc-sections --specs=nano.specs --specs=nos
 
 ifeq ($(APP),remote)
 APP_SRC = src/main.c src/ir_frame.c src/ir_protocols.c src/ir_encode.c src/toggle_log.c src/toggle_store.c src/remote.c src/ir_timing.c src/ir_tx.c src/settings.c src/settings_store.c src/dispatch.c src/proto.c src/ble_config.c src/log.c src/battery.c src/power.c \
-          src/slot.c src/slot_store.c src/ota.c src/sha256.c
+          src/slot.c src/slot_store.c src/ota.c src/sha256.c \
+          src/hid_keys.c src/hid_buttons.c src/hid_session.c src/hid_service.c src/ble_hid.c src/hal_sleep.c
 else ifeq ($(APP),blink)
 APP_SRC = src/blink.c
 else
@@ -58,7 +64,10 @@ SDK_SRC = $(SDK)/StdPeriphDriver/CH59x_clk.c $(SDK)/StdPeriphDriver/CH59x_gpio.c
           $(SDK)/RVMSIS/core_riscv.c
 ifeq ($(APP),remote)
 SDK_SRC += $(SDK)/StdPeriphDriver/CH59x_adc.c $(SDK)/StdPeriphDriver/CH59x_flash.c $(SDK)/StdPeriphDriver/CH59x_uart1.c \
-           $(BLE)/HAL/MCU.c $(BLE)/HAL/RTC.c $(BLE)/HAL/SLEEP.c $(BLE)/HAL/LED.c $(BLE)/HAL/KEY.c
+           $(BLE)/HAL/MCU.c $(BLE)/HAL/RTC.c $(BLE)/HAL/LED.c $(BLE)/HAL/KEY.c \
+           $(BLE)/Profile/hiddev.c $(BLE)/Profile/battservice.c $(BLE)/Profile/devinfoservice.c \
+           $(BLE)/Profile/scanparamservice.c
+# HAL/SLEEP.c is replaced by src/hal_sleep.c (sleep only in the Bluetooth session)
 endif
 
 APP_OBJ = $(patsubst src/%.c,$(BUILD)/$(APP)/%.o,$(APP_SRC))
@@ -123,7 +132,7 @@ endif
 $(BUILD)/$(APP)/%.o: src/%.c $(wildcard src/*.h) Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(BUILD)/sdk/%.o: $(SDK)/%.c
+$(BUILD)/sdk/%.o: $(SDK)/%.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(SDKFLAGS) -c $< -o $@
 $(BUILD)/sdk/startup.o: $(SDK)/Startup/startup_CH592.S

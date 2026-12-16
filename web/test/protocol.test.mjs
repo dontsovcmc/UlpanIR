@@ -1,21 +1,25 @@
-// Host tests of the page logic: block v2 (docs/ble_protocol.md), protocols (docs/ir_protocols.md), i18n, session timers.
+// Host tests of the page logic: block v3 (docs/ble_protocol.md), protocols (docs/ir_protocols.md), i18n, session timers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
-  Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN,
+  Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN, MODE, KEYS, KEY_LIST, hidKind,
   OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 import { DEVICES, findPreset } from '../devices.js';
 
-// Same bytes as firmware/test/test_settings.c: A = NEC 0x32/0x02, B = NEC 0x32/0x03.
-const EXAMPLE = [0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0x00, 0x01, 0x32, 0, 0, 0, 0x03, 0x00];
+// Same bytes as firmware/test/test_settings.c and docs/ble_protocol.md: IR mode, keys next/previous,
+// A = NEC 0x32/0x02, B = NEC 0x32/0x03.
+const EXAMPLE = [0x03, 0x00, 0x00, 0x01, 0x01, 0x32, 0, 0, 0, 0x02, 0x00, 0x01, 0x32, 0, 0, 0, 0x03, 0x00];
+// Bluetooth mode, A and B = shutter, the IR codes kept.
+const SELFIE = [0x03, 0x01, 0x02, 0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0x00, 0x01, 0x32, 0, 0, 0, 0x03, 0x00];
 // Panasonic TV power as in Flipper-IRDB: Kaseikyo (11), address 80 02 20 00, command D0 03; B not assigned.
-const PANASONIC = [0x02, 0x17, 0x80, 0x02, 0x20, 0x00, 0xd0, 0x03, 0, 0, 0, 0, 0, 0, 0];
+const PANASONIC = [0x03, 0x00, 0x00, 0x01, 0x17, 0x80, 0x02, 0x20, 0x00, 0xd0, 0x03, 0, 0, 0, 0, 0, 0, 0];
 const exampleSettings = () => ({
-  a: { assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02 },
-  b: { assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x03 },
+  mode: MODE.IR,
+  a: { assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02, key: KEYS.NEXT },
+  b: { assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x03, key: KEYS.PREV },
 });
 
 test('UUIDs match docs/ble_protocol.md', () => {
@@ -27,12 +31,16 @@ test('ping payloads match docs/ble_protocol.md and firmware/src/proto.h', () => 
   assert.deepEqual(PING, { KEEP: 0, OFF: 1 });
 });
 
-test('block v2: documented examples, both ways', () => {
-  assert.equal(BLOCK_LEN, 15);
+test('block v3: documented examples, both ways', () => {
+  assert.equal(BLOCK_LEN, 18);
   assert.deepEqual([...encodeBlock(exampleSettings())], EXAMPLE);
   assert.deepEqual(decodeBlock(Uint8Array.from(EXAMPLE)), exampleSettings());
+  const selfie = { ...exampleSettings(), mode: MODE.BLE };
+  selfie.a.key = selfie.b.key = KEYS.SHUTTER;
+  assert.deepEqual([...encodeBlock(selfie)], SELFIE);
+  assert.deepEqual(decodeBlock(Uint8Array.from(SELFIE)), selfie);
   const pan = decodeBlock(Uint8Array.from(PANASONIC));
-  assert.deepEqual(pan.a, { assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0 });
+  assert.deepEqual(pan.a, { assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0, key: KEYS.NEXT });
   assert.equal(pan.b.assigned, false);
   assert.deepEqual([...encodeBlock(pan)], PANASONIC);
 });
@@ -42,12 +50,49 @@ test('decode: DataView from Web Bluetooth', () => {
   assert.equal(decodeBlock(dv).a.address, 0x00200280);
 });
 
-test('decode: wrong version, length or protocol is rejected', () => {
-  assert.throws(() => decodeBlock(Uint8Array.from([0x01, 1, 0x32, 0, 2, 1, 0x32, 0, 3, 3, 0])), /errBlockLength/);
-  assert.throws(() => decodeBlock(Uint8Array.from([0x01, ...EXAMPLE.slice(1)])), /errBlockVersion/);
+test('decode: wrong version, length, mode, key or protocol is rejected', () => {
+  // firmware 0.4.0-0.5.x answers a 15-byte block v2: the page offers the update (spec "Страница и пульт со старой прошивкой")
+  assert.throws(() => decodeBlock(Uint8Array.from([0x02, 0x01, 0x32, 0, 0, 0, 0x02, 0, 0x01, 0x32, 0, 0, 0, 0x03, 0])), /errOldFirmware/);
+  assert.throws(() => decodeBlock(Uint8Array.from([0x03, ...EXAMPLE.slice(1, 15)])), /errBlockLength/);
+  assert.throws(() => decodeBlock(Uint8Array.from([0x04, ...EXAMPLE.slice(1)])), /errBlockVersion/);
+  for (const [at, v] of [[1, 2], [2, 3], [3, 7]]) {
+    const b = Uint8Array.from(EXAMPLE);
+    b[at] = v;
+    assert.throws(() => decodeBlock(b), /errBlockMode/);
+  }
   const b = Uint8Array.from(EXAMPLE);
-  b[1] = 0x1d; // protocol 14
+  b[4] = 0x1d; // protocol 14
   assert.throws(() => decodeBlock(b), /errBlockProtocol/);
+});
+
+test('keys: the same table as firmware/src/hid_keys.c', () => {
+  assert.deepEqual(KEYS, { NEXT: 0, PREV: 1, SHUTTER: 2 });
+  assert.deepEqual(KEY_LIST.map((k) => [k.id, k.report]), [[0, 'keyboard'], [1, 'keyboard'], [2, 'consumer']]);
+  for (const k of KEY_LIST) for (const p of ['key', 'keyShort']) assert.ok(`${p}${k.name}` in STRINGS.en, p + k.name);
+});
+
+test('hidKind: keyboard with any arrow, remote with shutters only (as hid_kind in test_hid_keys.c)', () => {
+  assert.equal(hidKind(KEYS.NEXT, KEYS.PREV), 'keyboard');
+  assert.equal(hidKind(KEYS.PREV, KEYS.NEXT), 'keyboard');
+  assert.equal(hidKind(KEYS.NEXT, KEYS.SHUTTER), 'keyboard');
+  assert.equal(hidKind(KEYS.SHUTTER, KEYS.PREV), 'keyboard');
+  assert.equal(hidKind(KEYS.SHUTTER, KEYS.SHUTTER), 'remote');
+});
+
+test('defaults: IR mode, nothing assigned, keys next and previous', () => {
+  const d = defaults();
+  assert.equal(d.mode, MODE.IR);
+  assert.deepEqual([d.a.assigned, d.b.assigned, d.a.key, d.b.key], [false, false, KEYS.NEXT, KEYS.PREV]);
+  assert.equal(validate(d), null);
+});
+
+test('validate: mode and keys', () => {
+  const s = exampleSettings();
+  s.mode = 2;
+  assert.equal(validate(s).key, 'errMode');
+  s.mode = MODE.BLE;
+  s.b.key = 7;
+  assert.deepEqual(validate(s), { key: 'errKey', params: { button: 'B' } });
 });
 
 test('protocols: the same table as the firmware (docs/ir_protocols.md)', () => {
@@ -70,19 +115,19 @@ test('validate: field width by protocol', () => {
   assert.equal(validate(s), null);
   s.a.command = 0x10000;
   assert.equal(validate(s).key, 'errCommandBits');
-  s.a = { assigned: true, protocol: IRP.KASEIKYO, address: 0x03ffffff, command: 0x3ff };
+  s.a = { assigned: true, protocol: IRP.KASEIKYO, address: 0x03ffffff, command: 0x3ff, key: KEYS.NEXT };
   assert.equal(validate(s), null);
   s.a.address = 0x04000000;
   assert.equal(validate(s).params.bits, 26);
-  s.a = { assigned: true, protocol: IRP.NEC, address: NaN, command: 1 };
+  s.a = { assigned: true, protocol: IRP.NEC, address: NaN, command: 1, key: KEYS.NEXT };
   assert.equal(validate(s).key, 'errHex');
 });
 
 test('validate: unassigned button — fields not checked, protocol is', () => {
   const s = exampleSettings();
-  s.b = { assigned: false, protocol: IRP.NEC, address: NaN, command: NaN };
+  s.b = { assigned: false, protocol: IRP.NEC, address: NaN, command: NaN, key: KEYS.PREV };
   assert.equal(validate(s), null);
-  assert.equal(encodeBlock(s)[8], 0x00);
+  assert.equal(encodeBlock(s)[11], 0x00);
   s.b.protocol = 14;
   assert.equal(validate(s).key, 'errProtocol');
 });
@@ -116,7 +161,7 @@ test('i18n: placeholders, fallback to English', () => {
 
 test('i18n: every key used by validate exists', () => {
   for (const k of ['errHex', 'errProtocol', 'errAddressBits', 'errCommandBits', 'errBlockLength', 'errBlockVersion',
-    'errBlockProtocol', 'errStatusLength', 'protocolInfo']) assert.ok(k in STRINGS.en, k);
+    'errBlockProtocol', 'errBlockMode', 'errOldFirmware', 'errMode', 'errKey', 'errStatusLength', 'protocolInfo']) assert.ok(k in STRINGS.en, k);
   for (const p of PROTOCOLS) assert.ok(`hold_${p.hold}` in STRINGS.en, p.hold);
 });
 
@@ -129,7 +174,7 @@ test('status: version and battery volts', () => {
 
 test('test payload: button + unsaved block', () => {
   const p = testPayload(1, exampleSettings());
-  assert.equal(p.length, 16);
+  assert.equal(p.length, 19);
   assert.equal(p[0], 1);
   assert.deepEqual([...p.slice(1)], EXAMPLE);
 });
@@ -211,7 +256,7 @@ test('device list: presets are found again by protocol, address and command', ()
   assert.equal(findPreset({ assigned: false, protocol: IRP.NEC, address: 0x32, command: 0x02 }), null);
   for (const t of Object.values(DEVICES)) for (const b of Object.values(t.brands)) for (const m of Object.values(b.models))
     for (const c of Object.values(m.buttons))
-      assert.equal(validate({ a: { assigned: true, protocol: IRP.NEC, ...c }, b: defaults().b }), null);
+      assert.equal(validate({ ...defaults(), a: { assigned: true, protocol: IRP.NEC, key: KEYS.NEXT, ...c } }), null);
 });
 
 // ---- firmware update ----

@@ -42,7 +42,7 @@ static int fl_write(uint32_t addr, const uint32_t *buf, uint32_t len) {
 }
 static void fl_read(uint32_t addr, void *buf, uint32_t len) { FLASH_ROM_READ(addr, buf, len); }
 static const ota_flash_t flash_ops = {fl_erase, fl_write, fl_read};
-static ota_t ota; /* static: about 400 bytes, the stack is 512 */
+static ota_t ota; /* static: about 400 bytes, the stack is 1 KB */
 
 /* ---- GATT service ---- */
 static uint8_t uuid_service[ATT_UUID_SIZE], uuid_config[ATT_UUID_SIZE], uuid_status[ATT_UUID_SIZE],
@@ -69,6 +69,13 @@ static gattAttribute_t attrs[] = {
     {{ATT_BT_UUID_SIZE, characterUUID}, GATT_PERMIT_READ, 0, &props_ota},
     {{ATT_UUID_SIZE, uuid_ota}, GATT_PERMIT_WRITE, 0, value_dummy},
 };
+
+/* The saved keys changed the device kind of the Bluetooth mode: the host's bond (with the old report map) is erased,
+ * the next press pairs anew (design.md decision 5). Before the write response. */
+static void forget_bond(void) {
+    GAPBondMgr_SetParameter(GAPBOND_ERASE_ALLBONDS, 0, NULL);
+    LOG("ble: device kind changed, Bluetooth bond erased");
+}
 
 static bool is_uuid(const gattAttribute_t *a, const uint8_t *u) {
     return a->type.len == ATT_UUID_SIZE && tmos_memcmp(a->type.uuid, u, ATT_UUID_SIZE);
@@ -116,7 +123,7 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
         return SUCCESS;
     }
     if (is_uuid(a, uuid_config)) {
-        const char *err = proto_config_write(val, len, work, settings_save);
+        const char *err = proto_config_write(val, len, work, settings_save, forget_bond);
         if (err) {
             LOG("ble: config rejected (%u bytes): %s", len, err);
             return ERR_REJECTED;
@@ -192,9 +199,21 @@ static void build_adv(void) {
 
 static void set_advertising(uint8_t on) { GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(on), &on); }
 
+/* Static random address from the MAC (design.md decision 8): a laptop bonded in the Bluetooth mode knows the public
+ * address and would connect to it by itself, taking the only connection from the page. Top two bits 11, one byte
+ * inverted, so it differs from the public address. */
+static void use_static_address(void) {
+    uint8_t addr[6];
+    GetMACAddress(addr);
+    addr[0] ^= 0xFF;
+    addr[5] |= 0xC0;
+    GAP_ConfigDeviceAddr(ADDRTYPE_STATIC, addr);
+}
+
 static void state_cb(gapRole_States_t state, gapRoleEvent_t *ev) {
     (void)ev;
     uint8_t s = state & GAPROLE_STATE_ADV_MASK;
+    if (s == GAPROLE_STARTED) use_static_address();
     if (s == GAPROLE_ADVERTISING) LOG("ble: advertising");
     if (s == GAPROLE_CONNECTED) LOG("ble: connected");
     /* after a disconnect, advertise again until the timeout switches the remote off */

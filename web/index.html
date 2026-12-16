@@ -90,12 +90,35 @@
   .panel.on { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(240,40,74,.12); }
   body:not(.connected) .panel.on { border-color: var(--hair); box-shadow: none; }
   .panel legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; display: flex; align-items: center; gap: 14px; }
-  .panel legend + * { clear: both; }
+  .panel > :not(legend) { clear: both; }
   .glyph { width: 30px; height: 38px; flex: none; }
   .glyph .g-shell { fill: #fff; stroke: var(--ink); stroke-width: 1.5; }
   .glyph .g-key { fill: var(--well); stroke: var(--steel); stroke-width: 1.2; }
   .glyph .g-key.me { fill: var(--ir); stroke: var(--ir); }
   .legend-t { font: 500 18px/1.2 var(--display); letter-spacing: -.01em; flex: 1; white-space: nowrap; }
+
+  /* remote mode: above the buttons, it decides what the buttons are set up with */
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .modes-t { grid-column: 1 / -1; margin: 0 0 -4px 4px; font: 500 18px/1.2 var(--display); letter-spacing: -.01em; }
+  .mode { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; padding: 16px 18px; border: 1px solid var(--hair);
+    border-radius: 18px; background: var(--panel); cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+  .mode:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(240,40,74,.12); }
+  .mode:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .mode input { position: absolute; opacity: 0; pointer-events: none; }
+  .mode .ico { width: 44px; height: 44px; }
+  .mode:has(input:checked) .ico { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .mode b { display: block; font-weight: 600; font-size: 16px; }
+  .mode small { display: block; color: var(--steel); font-size: 14px; line-height: 1.35; }
+  body.ble .ir-only, body:not(.ble) .ble-only { display: none !important; }
+  body.ble #rays { display: none; }
+  .howto { border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 20px 24px 22px; }
+  .howto h2 { font: 500 18px/1.2 var(--display); letter-spacing: -.01em; margin: 0 0 14px; }
+  .howto .steps { margin: 0; max-width: none; }
+  body.connected .howto .steps { display: grid; }
+  .howto .steps p { font-size: 16px; }
+  .howto .note { margin-top: 14px; }
+  .repair { margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; border: 1px solid #E9C88A; background: #FFF1D6; font-size: 15px; }
+  body.oldfw #form { display: none; }
 
   .rows { display: grid; }
   .row { display: grid; grid-template-columns: 40px 170px 1fr; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid #E3E8ED; }
@@ -172,6 +195,7 @@
     .row { grid-template-columns: 40px 1fr; gap: 6px 12px; }
     .row select { grid-column: 1 / -1; }
     .manual .three { grid-template-columns: 1fr; }
+    .modes { grid-template-columns: 1fr; }
     .panel { padding: 18px; }
     .legend-t { font-size: 16px; }
     .panel legend { flex-wrap: wrap; }
@@ -244,20 +268,31 @@
   </section>
 
   <div class="alert" id="unsupported" hidden></div>
+  <div class="alert" id="oldFw" hidden></div>
 
   <form id="form" class="settings">
     <div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="locked"></span></div>
     <fieldset class="panels" id="panels" disabled>
+      <div class="modes" role="radiogroup" aria-labelledby="modeTitle">
+        <p class="modes-t" id="modeTitle" data-i18n="modeTitle">Remote mode</p>
+        <label class="mode"><input type="radio" name="mode" value="0" checked><span class="ico" data-ico="ir"></span>
+          <span><b data-i18n="modeIr"></b><small data-i18n="modeIrHint"></small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="1"><span class="ico" data-ico="bt"></span>
+          <span><b data-i18n="modeBle"></b><small data-i18n="modeBleHint"></small></span></label>
+      </div>
       <template id="panelTpl">
-        <div class="rows">
+        <div class="rows ble-only">
+          <div class="row"><span class="ico" data-ico="key"></span><span data-i18n="keyLabel"></span><select data-key></select></div>
+        </div>
+        <div class="rows ir-only">
           <div class="row"><span class="ico" data-ico="type"></span><span data-i18n="deviceType"></span><select data-pick="type"></select></div>
           <div class="row"><span class="ico" data-ico="brand"></span><span data-i18n="brand"></span><select data-pick="brand"></select></div>
           <div class="row"><span class="ico" data-ico="model"></span><span data-i18n="model"></span><select data-pick="model"></select></div>
           <div class="row"><span class="ico" data-ico="action"></span><span data-i18n="action"></span><select data-pick="action"></select></div>
         </div>
-        <div class="scope" data-scope></div>
-        <p class="note" data-note></p>
-        <div class="manual" data-manual hidden>
+        <div class="scope ir-only" data-scope></div>
+        <p class="note ir-only" data-note></p>
+        <div class="manual ir-only" data-manual hidden>
           <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
           <div class="three">
             <label><span data-i18n="protocol"></span><select name="protocol"></select></label>
@@ -271,17 +306,28 @@
         <legend>
           <svg class="glyph" viewBox="0 0 30 38" aria-hidden="true"><path class="g-shell" d="M15 2C26 2 28 9 28 15C28 25 23 33 15 33C7 33 2 25 2 15C2 9 4 2 15 2Z"/><circle class="g-key me" cx="15" cy="13" r="6"/><circle class="g-key" cx="15" cy="25" r="3.8"/></svg>
           <span class="legend-t" data-i18n="buttonA">Big button</span>
-          <button type="button" class="send" data-test="0" data-i18n="sendA">Test</button>
+          <button type="button" class="send ir-only" data-test="0" data-i18n="sendA">Test</button>
         </legend>
       </fieldset>
       <fieldset class="panel" data-btn="b">
         <legend>
           <svg class="glyph" viewBox="0 0 30 38" aria-hidden="true"><path class="g-shell" d="M15 2C26 2 28 9 28 15C28 25 23 33 15 33C7 33 2 25 2 15C2 9 4 2 15 2Z"/><circle class="g-key" cx="15" cy="13" r="6"/><circle class="g-key me" cx="15" cy="25" r="3.8"/></svg>
           <span class="legend-t" data-i18n="buttonB">Small button</span>
-          <button type="button" class="send" data-test="1" data-i18n="sendB">Test</button>
+          <button type="button" class="send ir-only" data-test="1" data-i18n="sendB">Test</button>
         </legend>
       </fieldset>
-      <div class="extra">
+      <section class="howto ble-only">
+        <h2 data-i18n="bleTitle"></h2>
+        <ol class="steps">
+          <li><span class="n">1</span><p data-i18n="bleStep1"></p></li>
+          <li><span class="n">2</span><p data-i18n="bleStep2"></p></li>
+          <li><span class="n">3</span><p id="bleStep3"></p></li>
+        </ol>
+        <p class="note" data-i18n="bleNext"></p>
+        <p class="note" data-i18n="bleTrouble"></p>
+        <p class="repair" id="bleRepair" hidden></p>
+      </section>
+      <div class="extra ir-only">
         <label class="inline"><input type="checkbox" id="manual"> <span data-i18n="manualEntry"></span></label>
         <span data-block hidden><span data-i18n="block"></span> <span id="block">—</span></span>
       </div>
@@ -292,7 +338,7 @@
   <details class="fw" id="fwCard">
     <summary><span data-i18n="fwTitle">Firmware update</span></summary>
     <div class="fw-body">
-      <p class="fw-how" data-i18n="fwHow"></p>
+      <p class="fw-how" id="fwHow"></p>
       <p id="fwLatest"></p>
       <p id="fwNotes" hidden></p>
       <progress id="fwProgress" max="100" value="0" hidden></progress>
@@ -317,7 +363,7 @@
 import {
   UUID, TIMERS, Session, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload,
   hex, parseHex, PROTOCOLS, IRP, protocolInfo,
-  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING,
+  parseLatest, updatePlan, sha256Hex, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEY_LIST, keyInfo, hidKind,
 } from './protocol.js';
 import { DEFAULT_LANG, LANGS, t } from './i18n.js';
 import { DEVICES, findPreset } from './devices.js';
@@ -338,6 +384,11 @@ const I = {
   power: '<path d="M12 3.5v8"/><path d="M6.6 6.8a7.5 7.5 0 1 0 10.8 0"/>',
   blank: '<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8.5 21h7M4 6l16 10"/>',
   custom: '<path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14"/>',
+  ir: '<circle cx="5" cy="12" r="1.8"/><path d="M9.5 8.5a5 5 0 0 1 0 7M13 5.5a9.5 9.5 0 0 1 0 13M16.5 2.5a13.5 13.5 0 0 1 0 19"/>',
+  bt: '<path d="M6.5 7.5l10 9-4.5 4V3.5l4.5 4-10 9"/>',
+  keyNext: '<path d="M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5"/>',
+  keyPrev: '<path d="M19.5 12h-14M11 6.5 5.5 12l5.5 5.5"/>',
+  keyShutter: '<path d="M3 8.5a2 2 0 0 1 2-2h2.4l1.6-2.2h6l1.6 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>',
 };
 I.powerToggle = I.power;
 const svgIcon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] ?? I.custom}</svg>`;
@@ -357,6 +408,11 @@ function renderDynamic() {
   const text = statusState.key ? tr(statusState.key, statusState.params) : '';
   for (const el of [$('#status'), $('#offStatus')]) { el.textContent = text; el.className = 'status ' + statusState.kind; }
   $('#device').textContent = deviceState ? tr('deviceLine', deviceState) : '';
+  $('#oldFw').textContent = oldFw ? tr('oldFirmware', { firmware: remote?.firmware ?? '' }) : '';
+  $('#oldFw').hidden = !oldFw;
+  document.body.classList.toggle('oldfw', oldFw);
+  $('#fwHow').textContent = tr(oldFw ? 'fwHowOld' : 'fwHow'); // the update to 0.6.0 does not keep the codes
+  $('#bleStep3').textContent = tr('bleStep3', { name: device?.name ?? 'UlpanIR' });
   $('#longTitle').textContent = tr('longTitle', { seconds: countdown });
   if (problem) $('#unsupported').textContent = tr(problem);
   renderFw();
@@ -370,7 +426,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-label]').forEach((el) => el.setAttribute('aria-label', tr(el.dataset.i18nLabel)));
   $('#langBtn').title = tr('language');
   $('#langBtn').setAttribute('aria-label', tr('language'));
-  for (const k of ['a', 'b']) renderPickers(k);
+  for (const k of ['a', 'b']) { renderPickers(k); renderKeys(k); }
   renderDynamic();
 }
 
@@ -399,6 +455,7 @@ $('#connect').disabled = !!problem;
 
 function readForm() {
   const s = defaults();
+  s.mode = Number(form.querySelector('[name=mode]:checked').value);
   for (const k of ['a', 'b']) {
     const f = panelOf(k);
     s[k] = {
@@ -406,6 +463,7 @@ function readForm() {
       protocol: Number(f.querySelector('[name=protocol]').value),
       address: parseHex(f.querySelector('[name=address]').value),
       command: parseHex(f.querySelector('[name=command]').value),
+      key: Number(f.querySelector('[data-key]').value),
     };
   }
   return s;
@@ -418,16 +476,32 @@ const fmtCommand = (c) => fmt(c.command, digits(protocolInfo(c.protocol)?.comman
 for (const s of form.querySelectorAll('select[name=protocol]'))
   for (const p of PROTOCOLS) s.add(new Option(p.name, String(p.id)));
 function fillForm(s) {
+  form.querySelector(`[name=mode][value="${s.mode}"]`).checked = true;
   for (const k of ['a', 'b']) {
     const f = panelOf(k), c = s[k];
+    f.querySelector('[data-key]').value = String(c.key);
     f.querySelector('[name=assigned]').checked = c.assigned;
     f.querySelector('[name=protocol]').value = String(c.protocol);
     f.querySelector('[name=address]').value = c.assigned ? fmtAddress(c) : '';
     f.querySelector('[name=command]').value = c.assigned ? fmtCommand(c) : '';
+    renderKeyIcon(k);
   }
   syncPickers(s);
+  showMode();
   preview();
 }
+
+// ---- remote mode: IR codes, or keys over Bluetooth (openspec add-ble-hid-modes) ----
+const keyName = (id, short) => tr((short ? 'keyShort' : 'key') + (keyInfo(id)?.name ?? ''));
+function renderKeys(k) {
+  const select = panelOf(k).querySelector('[data-key]'), keep = select.value;
+  // the action and the key the remote presses: "Next slide (right arrow →)"
+  setOptions(select, KEY_LIST.map((x) => [String(x.id), `${keyName(x.id)} (${tr('keyCap' + x.name)})`]), keep);
+}
+function renderKeyIcon(k) {
+  panelOf(k).querySelector('[data-ico=key]').innerHTML = svgIcon('key' + (keyInfo(Number(panelOf(k).querySelector('[data-key]').value))?.name ?? ''));
+}
+function showMode() { document.body.classList.toggle('ble', readForm().mode === MODE.BLE); }
 // the remote's buttons are named as a teacher sees them: "Big button: …", not "Button A: …"
 const errParams = (err) => (err.params?.button ? { ...err.params, button: tr('button' + err.params.button) } : err.params);
 const errText = (err) => tr(err.key, errParams(err));
@@ -481,11 +555,23 @@ function preview() {
     scope(f.querySelector('[data-scope]'), c, ok);
     // the drawing says what the button does, and nothing before the remote is connected
     const act = sel(k, 'action');
-    $(`[data-co-title=${k}]`).textContent = !connected ? '' : !c.assigned ? tr('notAssignedPreview') : act.options[act.selectedIndex]?.text ?? '';
+    $(`[data-co-title=${k}]`).textContent = !connected ? '' : s.mode === MODE.BLE ? keyName(c.key, true)
+      : !c.assigned ? tr('notAssignedPreview') : act.options[act.selectedIndex]?.text ?? '';
   }
   $('#block').textContent = err ? errText(err) : hex(encodeBlock(s));
+  // the remote forgets its pairing when the keys change what it presents itself as (docs/ble_protocol.md)
+  const repair = connected && pairedKind !== null && hidKind(s.a.key, s.b.key) !== pairedKind;
+  $('#bleRepair').textContent = repair ? tr('bleRepair', { name: device?.name ?? 'UlpanIR' }) : '';
+  $('#bleRepair').hidden = !repair;
 }
-form.addEventListener('input', (e) => { preview(); if (!e.target.dataset.pick) scheduleSave(700); });
+form.addEventListener('input', (e) => {
+  if (e.target.name === 'mode') showMode();
+  if (e.target.dataset.key !== undefined) renderKeyIcon(e.target.closest('.panel').dataset.btn);
+  preview();
+  // lists and the mode are saved at once, typed codes 0.7 s after the last key
+  if (e.target.name === 'mode' || e.target.dataset.key !== undefined) scheduleSave(0);
+  else if (!e.target.dataset.pick) scheduleSave(700);
+});
 
 function focusKey(k, scroll) {
   document.querySelectorAll('.r-btn').forEach((g) => g.classList.toggle('on', g.dataset.key === k));
@@ -581,6 +667,9 @@ for (const k of ['a', 'b']) {
 
 // ---- Bluetooth ----
 let device = null, ch = {}, queue = Promise.resolve(), connected = false;
+// oldFw: the remote answered a settings block of firmware before 0.6.0 — only the update is offered.
+// pairedKind: what the remote presented itself as when the page connected (null before).
+let oldFw = false, pairedKind = null;
 // firmware update (fw/latest.json and the slot images, published on Pages from the latest GitHub Release)
 let latest = null, latestError = 'fwNoRelease', remote = null, plan = null, updating = false, updated = false;
 const session = new Session(timers);
@@ -591,7 +680,7 @@ const gatt = (fn) => (queue = queue.then(fn, fn));
 let lastWritten = null, saveTimer = null;
 function scheduleSave(ms) { if (!connected || updating) return; clearTimeout(saveTimer); saveTimer = setTimeout(save, ms); }
 async function save() {
-  if (!connected || updating) return;
+  if (!connected || updating || oldFw) return;
   const s = readForm(), err = validate(s);
   if (err) { status(err.key, 'err', errParams(err)); return; } // the page never sends an invalid value
   const block = encodeBlock(s), h = hex(block);
@@ -607,7 +696,7 @@ async function save() {
 function setConnected(on) {
   connected = on;
   document.body.classList.toggle('connected', on);
-  if (!on) { clearTimeout(saveTimer); deviceState = null; remote = null; plan = null; }
+  if (!on) { clearTimeout(saveTimer); deviceState = null; remote = null; plan = null; oldFw = false; pairedKind = null; }
   refreshButtons();
   renderDynamic();
 }
@@ -622,9 +711,17 @@ async function readAll() {
   const [cfg, st] = await gatt(async () => [await ch.config.readValue(), await ch.status.readValue()]);
   remote = decodeStatus(st);
   plan = updatePlan(remote, latest);
-  fillForm(decodeBlock(cfg));
-  lastWritten = hex(encodeBlock(readForm()));
   deviceState = { name: device.name ?? tr('remoteName'), firmware: remote.firmware, volts: remote.batteryV.toFixed(2) };
+  let s;
+  try { s = decodeBlock(cfg); } catch (e) {
+    if (e.message !== 'errOldFirmware') throw e;
+    oldFw = true; // spec "Страница и пульт со старой прошивкой": the update instead of the buttons
+    $('#fwCard').open = true;
+    return;
+  }
+  fillForm(s);
+  lastWritten = hex(encodeBlock(readForm()));
+  pairedKind = hidKind(s.a.key, s.b.key);
 }
 
 $('#connect').addEventListener('click', async () => {
@@ -641,7 +738,7 @@ $('#connect').addEventListener('click', async () => {
     sessionTimer = setInterval(onTick, 1000);
     await readAll();
     setConnected(true);
-    status('connectedRead', 'ok');
+    status(oldFw ? 'oldFirmwareShort' : 'connectedRead', oldFw ? 'err' : 'ok');
   } catch (e) {
     if (e?.name === 'NotFoundError') { status(''); return; } // the list was closed
     if (e?.message?.startsWith('err')) status(e.message, 'err');
@@ -790,6 +887,9 @@ $('#fwUpdate').addEventListener('click', async () => {
   }
 });
 
+for (const k of ['a', 'b']) renderKeys(k);
+$('[data-ico=ir]').innerHTML = svgIcon('ir');
+$('[data-ico=bt]').innerHTML = svgIcon('bt');
 fillForm(defaults());
 for (const k of ['a', 'b']) { renderPickers(k); sel(k, 'action').value = DEFAULT_ACTION[k]; applyPreset(k); }
 showManual();

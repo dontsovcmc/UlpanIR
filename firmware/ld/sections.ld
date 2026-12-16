@@ -2,7 +2,9 @@
  * and INCLUDE this file. Keep in sync with the vendor script when the SDK is updated. */
 ENTRY( _start )
 
-__stack_size = 512;
+/* 1 KB, not the SDK's 512: the bond is saved from deep in the BLE library, and on a CH592A the SDK's flash callback
+ * (HAL/MCU.c Lib_Write_Flash_592A) puts a copy of the 256-byte SNV block on the stack (add-ble-hid-modes). */
+__stack_size = 1024;
 
 PROVIDE( _stack_size = __stack_size );
 
