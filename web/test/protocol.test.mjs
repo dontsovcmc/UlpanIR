@@ -252,7 +252,11 @@ test('device list: presets are found again by protocol, address and command', ()
   assert.deepEqual(tv, { protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0 });
   assert.deepEqual(findPreset({ assigned: true, ...tv }), { type: 'tv', brand: 'panasonic', model: 'tzz00000009a', action: 'powerToggle' });
   assert.equal(findPreset({ assigned: true, protocol: IRP.NECEXT, address: tv.address, command: tv.command }), null);
-  assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02 }).action, 'power');
+  assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x81 }).action, 'power');
+  assert.equal(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x8a }).action, 'blank');
+  assert.deepEqual(findPreset({ assigned: true, protocol: IRP.NEC, address: 0x32, command: 0x02 }), { type: 'projector', brand: 'optoma', model: 'uhz45', action: 'power' });
+  assert.equal(findPreset({ assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x0200 }).action, 'volUp');
+  assert.equal(findPreset({ assigned: true, protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x0210 }).action, 'volDown');
   assert.equal(findPreset({ assigned: false, protocol: IRP.NEC, address: 0x32, command: 0x02 }), null);
   for (const t of Object.values(DEVICES)) for (const b of Object.values(t.brands)) for (const m of Object.values(b.models))
     for (const c of Object.values(m.buttons))

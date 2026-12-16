@@ -74,12 +74,6 @@ int main(void) {
     /* Started: confirm this slot as the active one, before IR and radio (add-web-fw-update, design.md
      * decision 3). Writes DataFlash only on the first start after an update or after flashing by cable. */
     slot_confirm_running();
-#if defined(TEST_CODES) && TEST_CODES
-    if (!settings.a.assigned && !settings.b.assigned) {
-        settings.a = (button_code_t){true, IRP_NEC, TEST_CODE_A_ADDRESS, TEST_CODE_A_COMMAND};
-        settings.b = (button_code_t){true, IRP_NEC, TEST_CODE_B_ADDRESS, TEST_CODE_B_COMMAND};
-    }
-#endif
     log_settings(stored ? "settings" : "settings (flash empty or damaged)", &settings);
 
     /* The Bluetooth session restarts the chip to enter the config mode (design.md decision 9): software reset with

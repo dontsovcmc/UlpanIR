@@ -21,12 +21,4 @@
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 6
 #define FW_VERSION_PATCH 0
-
-/* make TEST_CODES=1: on a clean chip (no valid settings in flash) use these codes instead of
- * "not assigned", so the IR checks of add-ir-nec-transmit can be done before BLE works.
- * Nothing is written to flash. Test values from the ir-transmit spec scenario. */
-#define TEST_CODE_A_ADDRESS 0x32
-#define TEST_CODE_A_COMMAND 0x02
-#define TEST_CODE_B_ADDRESS 0x32
-#define TEST_CODE_B_COMMAND 0x03
 #endif
