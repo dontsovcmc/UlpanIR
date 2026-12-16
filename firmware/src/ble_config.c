@@ -177,7 +177,8 @@ static bStatus_t write_cb(uint16_t conn, gattAttribute_t *a, uint8_t *val, uint1
             return ERR_REJECTED;
         }
         if (val[0] == OTA_CMD_BEGIN)
-            LOG("ble: ota begin: slot %c, %lu bytes", ota.slot == SLOT_B ? 'B' : 'A', (unsigned long)ota.size);
+            LOG("ble: ota begin: slot %c, %lu bytes, mtu %u", ota.slot == SLOT_B ? 'B' : 'A', (unsigned long)ota.size,
+                ATT_GetMTU(conn_handle));
         if (staged) {
             LOG("ble: ota image ok (SHA-256), slot %c staged for a trial start", ota.slot == SLOT_B ? 'B' : 'A');
             tmos_start_task(task_id, EVT_RESTART, MS1_TO_SYSTEM_TIME(RESTART_MS));
@@ -248,6 +249,11 @@ static void state_cb(gapRole_States_t state, gapRoleEvent_t *ev) {
     if (s == GAPROLE_CONNECTED && ev->gap.opcode == GAP_LINK_ESTABLISHED_EVENT) {
         conn_handle = ev->linkCmpl.connectionHandle;
         LOG("ble: connected");
+        /* Ask for the big MTU ourselves: a Mac left alone keeps 23, and then the page's 241-byte OTA chunk becomes a long
+         * write that the remote never answers — the link drops after the 30 s ATT timeout (owner's board, 16.12.2026). */
+        attExchangeMTUReq_t req = {.clientRxMTU = BLE_BUFF_MAX_LEN - 4};
+        bStatus_t st = GATT_ExchangeMTU(conn_handle, &req, task_id);
+        if (st != SUCCESS) LOG("ble: mtu request not sent (%d)", st);
     }
     /* after a disconnect, advertise again until the timeout switches the remote off */
     if (s == GAPROLE_WAITING) {
@@ -277,7 +283,16 @@ static void switch_off(void) {
 static tmosEvents process_event(tmosTaskID id, tmosEvents events) {
     if (events & SYS_EVENT_MSG) {
         uint8_t *msg = tmos_msg_receive(id);
-        if (msg) tmos_msg_deallocate(msg);
+        if (msg) {
+            gattMsgEvent_t *g = (gattMsgEvent_t *)msg;
+            if (g->hdr.event == GATT_MSG_EVENT) {
+                if (g->method == ATT_MTU_UPDATED_EVENT) LOG("ble: mtu %u", g->msg.mtuEvt.MTU);
+                else if (g->method == ATT_EXCHANGE_MTU_RSP) LOG("ble: mtu: the computer takes %u", g->msg.exchangeMTURsp.serverRxMTU);
+                else if (g->method == ATT_ERROR_RSP) LOG("ble: mtu request refused (0x%02X)", g->msg.errorRsp.errCode);
+                /* no GATT_bm_free: these carry no buffer (as in the WCH Peripheral example) */
+            }
+            tmos_msg_deallocate(msg);
+        }
         return events ^ SYS_EVENT_MSG;
     }
     if (events & EVT_START) {
@@ -379,6 +394,8 @@ void ble_config_run(settings_t *settings) {
     GAPBondMgr_SetParameter(GAPBOND_PERI_PAIRING_MODE, sizeof(pair_mode), &pair_mode);
     GAPBondMgr_SetParameter(GAPBOND_PERI_BONDING_ENABLED, sizeof(bonding), &bonding);
 
+    GATT_InitClient(); /* for the MTU request after connecting */
+    GATT_RegisterForInd(task_id); /* ATT_MTU_UPDATED_EVENT comes here */
     GGS_AddService(GATT_ALL_SERVICES);
     GATTServApp_AddService(GATT_ALL_SERVICES);
     GGS_SetParameter(GGS_DEVICE_NAME_ATT, GAP_DEVICE_NAME_LEN, device_name);
