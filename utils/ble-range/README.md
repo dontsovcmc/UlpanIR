@@ -9,7 +9,7 @@
 
 ## Запуск
 
-1. Прошить ESP32-C6 Super Mini (USB-C в Mac): `make flash`. Если порт не находится — зажать BOOT, вставить USB, отпустить.
+1. Прошить ESP32-C6 Super Mini (USB-C в Mac): в папке `utils/ble-range` — `make flash`. Если порт не находится — зажать BOOT, вставить USB, отпустить.
 2. `make serve` и открыть http://localhost:8001/ в Chrome или Edge.
 3. «Подключить приёмник (USB)» → выбрать порт ESP32-C6.
 4. Пульт UlpanIR перевести в режим «Bluetooth» (страница настройки), селфи-кнопку включить. Если кнопка уже сопряжена с
