@@ -6,7 +6,8 @@
 #include "remote.h"
 #include "settings.h"
 
-typedef enum { OUT_NONE = 0, OUT_FRAME, OUT_REPEAT, OUT_UNASSIGNED } out_kind_t;
+/* OUT_FLASH: one indicator flash, no IR (a press in the config mode of the Bluetooth mode, config_buttons.c). */
+typedef enum { OUT_NONE = 0, OUT_FRAME, OUT_REPEAT, OUT_UNASSIGNED, OUT_FLASH } out_kind_t;
 typedef struct {
     out_kind_t kind;
     button_code_t code; /* OUT_FRAME, OUT_REPEAT: the button's code */
