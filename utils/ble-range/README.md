@@ -30,7 +30,7 @@
 
 | `ev` | Поля | Когда |
 |---|---|---|
-| `hello` | `fw`, `slots` | при старте и на `hello` |
+| `hello` | `fw`, `slots` | при старте и на `hello`; следом — `connected` на каждую живую связь (страницу перезагрузили) |
 | `found` | `addr`, `name`, `rssi`, `hid` | каждое устройство поиска; `hid` — объявляет сервис HID или вид «HID» |
 | `scan_done` | `count` | поиск закончен |
 | `connecting` / `connected` | `slot`, `addr`, `name`, `reports`, `rssi` | подключение: `reports` — отчётов HID с уведомлениями |

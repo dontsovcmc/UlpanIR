@@ -164,7 +164,7 @@ const ready = (on) => { $('#scan').disabled = $('#forget').disabled = !on; };
 
 // ---- события приёмника ----
 function onEvent(e) {
-  if (e.ev === 'hello') { clearTimeout(helloTimer); status(`Приёмник на связи (прошивка ${e.fw})`, 'ok'); ready(true); $('#port').textContent = 'Приёмник подключён'; }
+  if (e.ev === 'hello') { clearTimeout(helloTimer); slots.fill(null); renderCards(); // живые связи придут следом событиями connected status(`Приёмник на связи (прошивка ${e.fw})`, 'ok'); ready(true); $('#port').textContent = 'Приёмник подключён'; }
   else if (e.ev === 'found') { found = found.filter((f) => f.addr !== e.addr); found.push(e); renderFound(); }
   else if (e.ev === 'scan_done') {
     $('#scan').disabled = false; $('#scan').textContent = 'Найти (5 с)'; renderFound();

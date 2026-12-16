@@ -8,6 +8,7 @@
 #include <BLEDevice.h>
 #include <BLESecurity.h>
 
+#include "host/ble_gap.h"
 #include "host/ble_store.h"
 
 namespace {
@@ -15,12 +16,14 @@ namespace {
 const int SLOTS = 2;           // два пульта разом (CONFIG_BT_NIMBLE_MAX_CONNECTIONS = 3 в ядре)
 const uint32_t RSSI_MS = 1000;  // живой RSSI каждого подключённого раз в секунду
 const uint32_t CONNECT_MS = 10000;
+const uint32_t SECURE_MS = 15000;  // сопряжение «Just Works» с новой кнопкой — несколько секунд
 const BLEUUID HID_SERVICE((uint16_t)0x1812);
 const BLEUUID HID_REPORT((uint16_t)0x2A4D);
 
 struct Slot {
   BLEClient *client = nullptr;
   String addr, name;
+  int reports = 0;
   bool up = false;
   volatile bool lost = false;  // отключился: выставляет стек, сообщает loop()
 };
@@ -55,8 +58,17 @@ String jstr(const String &s) {
   return o + "\"";
 }
 
+void connected_event(int i) {
+  Slot &s = slots[i];
+  Serial.printf("{\"ev\":\"connected\",\"slot\":%d,\"addr\":%s,\"name\":%s,\"reports\":%d,\"rssi\":%d}\n", i,
+                jstr(s.addr).c_str(), jstr(s.name).c_str(), s.reports, s.client->getRssi());
+}
+
+// Страницу перезагрузили или переподключили USB, а связи с пультами живы — сообщаем о них после hello
 void hello() {
   Serial.printf("{\"ev\":\"hello\",\"fw\":\"%s\",\"slots\":%d}\n", FW_VERSION, SLOTS);
+  for (int i = 0; i < SLOTS; i++)
+    if (slots[i].up) connected_event(i);
 }
 
 void error(const String &msg, const String &addr = "") {
@@ -95,6 +107,28 @@ void on_report(BLERemoteCharacteristic *ch, uint8_t *data, size_t len, bool) {
   r.len = (uint8_t)(len < sizeof(r.data) ? len : sizeof(r.data));
   memcpy(r.data, data, r.len);
   xQueueSend(reports, &r, 0);  // очередь полна — нажатие теряется, а не блокирует стек
+}
+
+// Шифрование своей связи. BLESecurity ядра держит один флаг «уже начато» на все связи и ждёт без срока —
+// со вторым пультом оно зависает или не начинает сопряжение. Поэтому сами: по handle связи, с таймаутом.
+bool encrypted(uint16_t conn) {
+  ble_gap_conn_desc d;
+  return ble_gap_conn_find(conn, &d) == 0 && d.sec_state.encrypted;
+}
+
+bool secure(BLEClient *c) {
+  uint16_t conn = c->getConnId();
+  for (int attempt = 0; attempt < 2; attempt++) {  // вторая попытка: стек стёр устаревший ключ (кнопку сбросили)
+    if (encrypted(conn)) return true;
+    int rc = ble_gap_security_initiate(conn);
+    if (rc != 0 && rc != BLE_HS_EALREADY) return false;
+    for (uint32_t t0 = millis(); millis() - t0 < SECURE_MS && c->isConnected();) {
+      if (encrypted(conn)) return true;
+      delay(20);
+    }
+    if (!c->isConnected()) return false;
+  }
+  return encrypted(conn);
 }
 
 // ---- команды ----
@@ -140,10 +174,12 @@ void cmd_connect(const String &addr) {
   s.lost = false;
   if (!s.client->connect(BLEAddress(f->addr, f->type), f->type, CONNECT_MS)) return error("не подключилось: проверьте, что кнопка включена и рядом, а на телефоне, с которым она сопряжена, выключен Bluetooth", addr);
   // HID отдаёт нажатия только по шифрованной связи: сопряжение «Just Works», ключи — в NVS
-  if (!s.client->secureConnection()) {
+  if (!secure(s.client)) {
     s.client->disconnect();
     return error("сопряжение не прошло: нажмите «Забыть сопряжения» и подключите заново. Не поможет — сбросьте сопряжения на самой кнопке", addr);
   }
+  // клиент слота переиспользуется, а службы прошлого устройства в нём закешированы — ищем заново
+  s.client->getServices();
   BLERemoteService *svc = s.client->getService(HID_SERVICE);
   if (!svc) {
     s.client->disconnect();
@@ -163,9 +199,9 @@ void cmd_connect(const String &addr) {
   }
   s.addr = f->addr;
   s.name = f->name;
+  s.reports = n;
   s.up = true;
-  Serial.printf("{\"ev\":\"connected\",\"slot\":%d,\"addr\":%s,\"name\":%s,\"reports\":%d,\"rssi\":%d}\n", i,
-                jstr(s.addr).c_str(), jstr(s.name).c_str(), n, s.client->getRssi());
+  connected_event(i);
 }
 
 void cmd_disconnect(const String &addr) {
@@ -203,6 +239,7 @@ void setup() {
   BLEDevice::init("UlpanIR range");
   BLESecurity::setAuthenticationMode(true, false, true);  // сопряжение с сохранением, без PIN
   BLESecurity::setCapability(ESP_IO_CAP_NONE);
+  BLESecurity::setForceAuthentication(false);  // шифруем сами, по своей связи: secure()
   hello();
 }
 
