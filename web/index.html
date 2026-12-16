@@ -223,8 +223,9 @@
   .xclose:hover { background: var(--well); color: var(--ink); }
   .xclose svg { width: 22px; height: 22px; }
   #finderYes, #finderNo { min-width: 150px; height: 54px; font-size: 18px; font-weight: 600; }
-  /* «Send»: an IR pulse to the right of the button each time the remote sends */
+  /* «Press the button on the remote»: an IR pulse to the right each time the remote sends */
   #finder .dlg-row.send { align-items: center; flex-wrap: nowrap; }
+  #finder .fpress { margin: 0; font-weight: 600; }
   .sendpulse { position: relative; flex: none; width: 40px; height: 40px; }
   .sendpulse i { position: absolute; inset: 0; margin: auto; border-radius: 50%; opacity: 0; }
   .sendpulse i:first-child { width: 14px; height: 14px; background: var(--ir); opacity: .35; } /* always there; lights up on send */
@@ -420,7 +421,7 @@
   <button type="button" class="xclose" id="finderX" data-i18n-label="finderBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <p class="ftitle"><b data-i18n="finderTitle"></b></p>
   <div id="finderPrep"><!-- once, before the first code: get ready and pick the button to try -->
-    <ol><li data-i18n="finderStep1"></li><li data-i18n="finderStep2"></li></ol>
+    <ol><li data-i18n="finderStep1"></li><li id="finderStep2"></li></ol>
     <label class="fmode"><span data-i18n="finderCheckWith"></span> <select id="finderMode"></select></label>
     <div class="dlg-row"><button class="primary" id="finderStart" data-i18n="finderStart"></button></div>
   </div>
@@ -428,7 +429,7 @@
   <div class="models3" id="finderModels"></div>
   <div id="finderRun">
     <p class="note" id="finderHint" hidden></p>
-    <div class="dlg-row send"><button class="primary" id="finderSend"></button><span class="sendpulse" id="finderPulse" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div class="dlg-row send"><p class="fpress" id="finderPress"></p><span class="sendpulse" id="finderPulse" aria-hidden="true"><i></i><i></i><i></i></span></div>
     <div id="finderAsk" hidden>
       <p id="finderQuestion"></p>
       <div class="dlg-row"><button class="primary" id="finderYes" data-i18n="finderYes"></button><button id="finderNo" data-i18n="finderNo"></button></div>
@@ -682,6 +683,8 @@ function onRemotePress(b) {
   if (!connected) return;
   const k = b ? 'b' : 'a', s = readForm(), g = document.querySelector(`.r-btn[data-key=${k}]`);
   g.classList.remove('hit'); void g.getBoundingClientRect(); g.classList.add('hit');
+  // «I don't know the model»: the button being set up sends the variant's code (owner, 16.12.2026)
+  if (F && F.stage === 'run' && F.result === null) { if (k === F.k) finderSend(); return; }
   if (s.mode !== MODE.BLE && s[k].assigned) emit();
 }
 
@@ -930,6 +933,7 @@ const FINDER_ASK = { // the question per way of checking; the answers are just �
 };
 function renderFinder() {
   if (!$('#finder').open || !F) return;
+  $('#finderStep2').textContent = tr('finderStep2', { button: finderButton() });
   setOptions($('#finderMode'), [['power', tr('finderModePower')], ['blank', tr('finderModeBlank')]], F.mode);
   const done = F.result !== null, v = F.variants[F.i], prep = F.stage === 'prep';
   $('#finderPrep').hidden = !prep;
@@ -956,26 +960,32 @@ function renderFinder() {
     : F.mode === 'blank' && how !== 'blank' ? tr('finderNoBlank') : '';
   $('#finderHint').textContent = hint;
   $('#finderHint').hidden = !hint;
-  $('#finderSend').textContent = tr('finderSendCode', { name: tr(FINDER_KEY[how]) });
-  $('#finderSend').disabled = F.busy;
+  $('#finderPress').textContent = tr('finderPress', { button: finderButton(), name: tr(FINDER_KEY[how]) });
   $('#finderAsk').hidden = !F.sent;
   $('#finderQuestion').textContent = tr(FINDER_ASK[how]);
   $('#finderYes').disabled = $('#finderNo').disabled = F.busy;
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const finderButton = () => tr(F.k === 'b' ? 'finderBtnB' : 'finderBtnA');
+// The teacher presses the button being set up on the remote itself; the page answers each press with the variant's
+// code (`test`). Meanwhile that button has no code in the remote, or it would send its own code first (one save).
+const assignedBox = (k) => panelOf(k).querySelector('[name=assigned]');
 function openFinder(k) {
-  F = { type: sel(k, 'type').value, stage: 'prep', mode: 'power', i: 0, sent: false, busy: false, result: null, found: null, actions: null };
+  F = { k, type: sel(k, 'type').value, stage: 'prep', mode: 'power', i: 0, sent: false, busy: false, result: null, found: null,
+        actions: null, kept: assignedBox(k).checked };
   F.variants = finderVariants(F.type);
+  if (F.kept) { assignedBox(k).checked = false; preview(); scheduleSave(0); }
   $('#finder').showModal();
   renderFinder();
 }
 async function finderSend() { // the variant's code from the remote, not saved (the `test` characteristic)
-  const s = readForm(), { code } = finderCode(F.variants[F.i]);
-  s.a = { ...s.a, assigned: true, protocol: code.protocol ?? IRP.NEC, address: code.address, command: code.command }; // keeps the Bluetooth key
-  if (validate(s)) s.b = defaults().b; // a half-typed manual code on the other button must not block the test
+  if (!F || F.busy) return;
+  const k = F.k, other = k === 'a' ? 'b' : 'a', s = readForm(), { code } = finderCode(F.variants[F.i]);
+  s[k] = { ...s[k], assigned: true, protocol: code.protocol ?? IRP.NEC, address: code.address, command: code.command }; // keeps the Bluetooth key
+  if (validate(s)) s[other] = defaults()[other]; // a half-typed manual code on the other button must not block the test
   F.busy = true; renderFinder();
   try {
-    await gatt(() => ch.test.writeValueWithResponse(testPayload(0, s)));
+    await gatt(() => ch.test.writeValueWithResponse(testPayload(k === 'b' ? 1 : 0, s)));
     F.sent = true;
     emit();
     const p = $('#finderPulse'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); // restart on every press
@@ -1002,7 +1012,6 @@ function finderApply(v) { // the found models on both buttons: big — power, sm
     applyPreset(k); // saved to the remote right away, as any choice in the lists
   }
 }
-$('#finderSend').addEventListener('click', finderSend);
 $('#finderYes').addEventListener('click', async () => {
   const v = F.variants[F.i];
   const how = finderCode(v).how;
@@ -1018,7 +1027,11 @@ $('#finderStart').addEventListener('click', () => { F.stage = 'run'; renderFinde
 $('#finderAgain').addEventListener('click', () => { Object.assign(F, { stage: 'prep', i: 0, sent: false, result: null }); renderFinder(); });
 $('#finderClose').addEventListener('click', () => $('#finder').close());
 $('#finderX').addEventListener('click', () => $('#finder').close());
-$('#finder').addEventListener('close', () => { F = null; });
+$('#finder').addEventListener('close', () => {
+  // not found or closed: the button gets its code back (a find saved new codes already)
+  if (F && F.result !== 'found' && F.kept) { assignedBox(F.k).checked = true; preview(); scheduleSave(0); }
+  F = null;
+});
 for (const k of ['a', 'b']) panelOf(k).querySelector('[data-find]').addEventListener('click', () => openFinder(k));
 
 function onTick() {
