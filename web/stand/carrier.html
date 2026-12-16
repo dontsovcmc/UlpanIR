@@ -173,7 +173,7 @@ async function readLoop() {
       }
     }
   } catch { /* порт закрыт */ }
-  state('Стенд отключён', 'err');
+  state('Стенд отключился: проверьте USB-кабель и нажмите «Подключить стенд» снова.', 'err');
   $('#measure').disabled = true; $('#connect').disabled = false;
 }
 
@@ -187,7 +187,11 @@ $('#connect').addEventListener('click', async () => {
     state('Стенд подключён', 'ok');
     $('#connect').disabled = true; $('#measure').disabled = false;
   } catch (e) {
-    if (e?.name !== 'NotFoundError') state(`Не подключился: ${e?.message ?? e}`, 'err');
+    if (e?.name === 'NotFoundError') return; // окно выбора порта закрыли
+    console.warn('serial', e);
+    state(e?.name === 'InvalidStateError' || e?.name === 'NetworkError'
+      ? 'Порт стенда занят другой программой (монитор порта, вторая вкладка): закройте её и нажмите «Подключить стенд» снова.'
+      : 'Не удалось подключить стенд: выньте и вставьте USB-кабель Super Mini и нажмите «Подключить стенд» снова.', 'err');
   }
 });
 
@@ -208,7 +212,7 @@ $('#measure').addEventListener('click', async () => {
   const line = await Promise.race([answer, new Promise((res) => setTimeout(() => res(null), 9000))]);
   clearInterval(tick); $('#countdown').textContent = '';
   $('#measure').disabled = false;
-  if (!line) { state('Стенд не ответил. Прошивка стенда новая (с командой #carrier)?', 'err'); return; }
+  if (!line) { state('Стенд не ответил: скорее всего, в Super Mini старая прошивка без замера несущей. Прошейте её заново (шаг 1) и повторите.', 'err'); return; }
   const m = line.match(RE);
   if (!m) {
     state(line.includes('нет вывода') ? 'Эта плата стенда (S3) не умеет мерить несущую — нужен C6.'
