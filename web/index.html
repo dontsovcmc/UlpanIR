@@ -163,7 +163,10 @@
   dialog { border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); color: var(--ink); max-width: 380px; padding: 24px; }
   dialog::backdrop { background: rgba(15,23,32,.35); backdrop-filter: blur(2px); }
   .dlg-row { display: flex; gap: 12px; }
-  .findrow { padding: 0 0 9px 224px; margin-top: -4px; }
+  .findrow { padding: 0 0 9px 238px; margin-top: -4px; }
+  .models3 { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-flow: column; column-gap: 16px; font-size: 13px; line-height: 1.6; color: var(--steel); }
+  .models3.under { padding: 0 0 6px 238px; margin-top: -2px; }
+  #finder .models3 { max-height: 190px; overflow-y: auto; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--well); }
   button.link { height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--steel); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   button.link:hover:not(:disabled) { background: none; color: var(--ink); }
   #finder { max-width: 460px; }
@@ -180,7 +183,7 @@
     .wrap { padding: 0 16px; }
     .stage svg { max-width: 230px; margin: 0 auto; }
     .row { grid-template-columns: 40px 1fr; gap: 6px 12px; }
-    .findrow { padding-left: 52px; }
+    .findrow, .models3.under { padding-left: 0; }
     .row select { grid-column: 1 / -1; }
     .manual .three { grid-template-columns: 1fr; }
     .panel { padding: 18px; }
@@ -264,6 +267,7 @@
           <div class="row"><span class="ico" data-ico="type"></span><span data-i18n="deviceType"></span><select data-pick="type"></select></div>
           <div class="row"><span class="ico" data-ico="brand"></span><span data-i18n="brand"></span><select data-pick="brand"></select></div>
           <div class="row"><span class="ico" data-ico="model"></span><span data-i18n="model"></span><select data-pick="model"></select></div>
+          <div class="models3 under" data-models hidden></div>
           <div class="findrow" data-findrow><button type="button" class="link" data-find data-i18n="finderLink">I don't know the model</button></div>
           <div class="row"><span class="ico" data-ico="action"></span><span data-i18n="action"></span><select data-pick="action"></select></div>
         </div>
@@ -329,8 +333,9 @@
   <p><b data-i18n="finderTitle"></b></p>
   <ol><li data-i18n="finderStep1"></li><li data-i18n="finderStep2"></li></ol>
   <label class="fmode"><span data-i18n="finderCheckWith"></span> <select id="finderMode"></select></label>
+  <p class="fvar" id="finderVariant"></p>
+  <div class="models3" id="finderModels"></div>
   <div id="finderRun">
-    <p class="fvar" id="finderVariant"></p>
     <p class="note" id="finderHint" hidden></p>
     <div class="dlg-row"><button class="primary" id="finderSend"></button></div>
     <div id="finderAsk" hidden>
@@ -557,6 +562,10 @@ function renderIcons(k) {
   f.querySelector('[data-ico=model]').innerHTML = svgIcon('model');
   f.querySelector('[data-ico=action]').innerHTML = svgIcon(sel(k, 'action').value || 'custom');
 }
+function fillModels(el, names = []) { // three columns, alphabetical (devices.js keeps them sorted)
+  el.replaceChildren(...names.map((n) => Object.assign(document.createElement('span'), { textContent: n })));
+  el.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(names.length / 3))}, auto)`; // down the columns, then across
+}
 function renderPickers(k) {
   const type = sel(k, 'type').value || Object.keys(DEVICES)[0];
   setOptions(sel(k, 'type'), Object.keys(DEVICES).map((v) => [v, tr('type' + v[0].toUpperCase() + v.slice(1))]), type);
@@ -572,6 +581,9 @@ function renderPickers(k) {
   note.textContent = model.note ? tr(model.note) : '';
   note.hidden = !model.note;
   panelOf(k).querySelector('[data-findrow]').hidden = sel(k, 'type').value !== 'projector';
+  const list = panelOf(k).querySelector('[data-models]');
+  fillModels(list, model.models);
+  list.hidden = !(model.models?.length > 1);
   renderIcons(k);
 }
 function applyPreset(k) {
@@ -727,20 +739,24 @@ function renderFinder() {
   setOptions($('#finderMode'), [['power', tr('finderModePower')], ['blank', tr('finderModeBlank')]], F.mode);
   const done = F.result !== null, v = F.variants[F.i];
   $('#finderRun').hidden = done;
+  $('#finderVariant').hidden = $('#finderModels').hidden = F.result === 'notFound';
   $('#finderResult').hidden = !done;
   $('#finderAgain').hidden = F.result !== 'notFound';
   $('#finderClose').textContent = tr(F.result === 'found' ? 'finderDone' : 'finderBack');
   $('#finderMode').disabled = done || F.sent;
   if (done) {
+    if (F.result === 'found') {
+      $('#finderVariant').textContent = tr('finderFoundTitle', { brand: F.found.brandName, count: F.found.names.length });
+      fillModels($('#finderModels'), F.found.names);
+    }
     $('#finderResult').textContent = F.result === 'found'
-      ? tr('finderFound', { name: `${F.found.brandName} ${F.found.names.length > 5 ? tr('finderMore', { list: F.found.names.slice(0, 5).join(', '), n: F.found.names.length - 5 }) : F.found.names.join(', ')}`, a: tr('act' + cap(F.actions.a)), b: tr('act' + cap(F.actions.b)) })
+      ? tr('finderFound', { a: tr('act' + cap(F.actions.a)), b: tr('act' + cap(F.actions.b)) })
       : tr('finderNotFound');
     return;
   }
   const { how } = finderCode(v);
-  const shown = v.names.slice(0, 5).join(', ');
-  const models = v.names.length > 5 ? tr('finderMore', { list: shown, n: v.names.length - 5 }) : shown;
-  $('#finderVariant').textContent = tr('finderVariant', { n: F.i + 1, total: F.variants.length, brand: v.brandName, models });
+  $('#finderVariant').textContent = tr('finderVariant', { n: F.i + 1, total: F.variants.length, brand: v.brandName, count: v.names.length });
+  fillModels($('#finderModels'), v.names);
   const wait = Math.max(0, Math.ceil((F.lockUntil - Date.now()) / 1000));
   const hint = how === 'volUp' ? tr('finderByVolume') : how === 'mute' ? tr('finderByMute')
     : F.mode === 'blank' && how !== 'blank' ? tr('finderNoBlank') : '';

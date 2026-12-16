@@ -112,12 +112,18 @@ export const DEVICES = {
 
 const same = (c, code) => (c.protocol ?? IRP.NEC) === code.protocol && c.address === code.address && c.command === code.command;
 
+// One entry per code set, not per model: the models of a group answer the same codes. `models` — the model names,
+// alphabetical (shown in three columns under the list); `name` — the first three of them and how many in all.
+export const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+const groupName = (list) => (list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} … (${list.length})`);
 {
-  const all = [];
-  for (const [set, names] of Object.entries(OPTOMA_MODELS))
-    for (const name of names.split(' ')) all.push([name.toLowerCase(), { name, buttons: OPTOMA_SETS[set] }]);
-  all.sort(([, a], [, b]) => (a.name === 'X341' ? -1 : b.name === 'X341' ? 1 : a.name.localeCompare(b.name, 'en', { numeric: true })));
-  DEVICES.projector.brands.optoma.models = Object.fromEntries(all);
+  const groups = Object.entries(OPTOMA_MODELS).map(([set, names]) => {
+    const models = names.split(' ').sort(byName);
+    return [set, { name: groupName(models), models, buttons: OPTOMA_SETS[set] }];
+  });
+  // the X341 group first: it is the default; the rest by name
+  groups.sort(([a, x], [b, y]) => (a === 'x341' ? -1 : b === 'x341' ? 1 : byName(x.name, y.name)));
+  DEVICES.projector.brands.optoma.models = Object.fromEntries(groups);
 }
 
 /** Which preset (type/brand/model/action) a decoded button code equals, or null for a custom code.
@@ -142,8 +148,8 @@ export function findPreset(code, prefer = null) {
  * without a toggle — volume up (the volume bar shows), then sound off (the mute sign shows). Never “power off”. */
 export const PROBES = ['power', 'powerToggle', 'volUp', 'mute'];
 
-/** Variants for the “I don't know the model” finder: one per distinct probe code of a device type, the models that
- * share it together (they answer the same codes). `blank` is set only when all those models have the same blank code. */
+/** Variants for the “I don't know the model” finder: one per distinct probe code of a device type, the model groups that
+ * share it together (`models` — entry ids, `names` — every model name, alphabetical). `blank` is set only when all those models have the same blank code. */
 export function finderVariants(type) {
   const out = [], key = (c) => `${c.protocol ?? IRP.NEC}/${c.address}/${c.command}`;
   for (const [brand, b] of Object.entries(DEVICES[type]?.brands ?? {})) {
@@ -155,9 +161,10 @@ export function finderVariants(type) {
       if (!v) out.push((v = { brand, brandName: b.name, how, code, blank: m.buttons.blank ?? null, models: [], names: [] }));
       else if (v.blank && (!m.buttons.blank || key(m.buttons.blank) !== key(v.blank))) v.blank = null;
       v.models.push(id);
-      v.names.push(m.name);
+      v.names.push(...(m.models ?? [m.name]));
     }
   }
+  for (const v of out) v.names.sort(byName);
   const order = { power: 0, volUp: 1, mute: 2 }; // the on/off message first: it is what the teacher was told to look for
   return out.sort((a, b) => order[a.how] - order[b.how] || b.models.length - a.models.length);
 }
