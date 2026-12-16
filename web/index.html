@@ -164,9 +164,9 @@
   dialog::backdrop { background: rgba(15,23,32,.35); backdrop-filter: blur(2px); }
   .dlg-row { display: flex; gap: 12px; }
   .findrow { padding: 0 0 9px 238px; margin-top: -4px; }
-  .models3 { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-flow: column; column-gap: 16px; font-size: 13px; line-height: 1.6; color: var(--steel); }
+  .models3 { display: grid; grid-auto-flow: column; column-gap: 12px; font-size: 13px; line-height: 1.6; color: var(--steel); }
   .models3.under { padding: 0 0 6px 238px; margin-top: -2px; }
-  #finder .models3 { max-height: 190px; overflow-y: auto; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--well); }
+  #finder .models3 { max-height: 250px; overflow-y: auto; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--well); }
   button.link { height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--steel); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   button.link:hover:not(:disabled) { background: none; color: var(--ink); }
   #finder { max-width: 460px; }
@@ -562,9 +562,11 @@ function renderIcons(k) {
   f.querySelector('[data-ico=model]').innerHTML = svgIcon('model');
   f.querySelector('[data-ico=action]').innerHTML = svgIcon(sel(k, 'action').value || 'custom');
 }
-function fillModels(el, names = []) { // three columns, alphabetical (devices.js keeps them sorted)
+function fillModels(el, names = []) { // alphabetical (devices.js keeps them sorted): 3 columns, 5 for a long list
   el.replaceChildren(...names.map((n) => Object.assign(document.createElement('span'), { textContent: n })));
-  el.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(names.length / 3))}, auto)`; // down the columns, then across
+  const cols = names.length > 12 ? 5 : 3;
+  el.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  el.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(names.length / cols))}, auto)`; // down the columns, then across
 }
 function renderPickers(k) {
   const type = sel(k, 'type').value || Object.keys(DEVICES)[0];
