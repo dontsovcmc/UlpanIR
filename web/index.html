@@ -169,7 +169,7 @@
   #finder .models3 { max-height: 250px; overflow-y: auto; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--well); }
   button.link { height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--steel); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   button.link:hover:not(:disabled) { background: none; color: var(--ink); }
-  #finder { max-width: 520px; } /* «Yes» and «No» fit on one row */
+  #finder { max-width: 460px; }
   #finder ol { margin: 0 0 14px; padding-left: 20px; }
   #finder ol li { margin: 4px 0; }
   #finder .fmode { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; white-space: nowrap; }
@@ -352,7 +352,7 @@
     <div class="dlg-row send"><span class="sendpulse" id="finderPulse" aria-hidden="true"><i></i><i></i><i></i></span><button class="primary" id="finderSend"></button></div>
     <div id="finderAsk" hidden>
       <p id="finderQuestion"></p>
-      <div class="dlg-row"><button class="primary" id="finderYes"></button><button id="finderNo"></button></div>
+      <div class="dlg-row"><button class="primary" id="finderYes" data-i18n="finderYes"></button><button id="finderNo" data-i18n="finderNo"></button></div>
     </div>
   </div>
   <p id="finderResult" hidden></p>
@@ -743,9 +743,8 @@ function finderCode(v) { // which code this variant is tried with, and how the t
   if (F.mode === 'blank' && v.blank) return { code: v.blank, how: 'blank' };
   return { code: v.code, how: v.how };
 }
-const FINDER_TEXT = { // question and “yes” per way of checking
-  power: ['finderAskPower', 'finderYesPower'], blank: ['finderAskBlank', 'finderYesBlank'],
-  volUp: ['finderAskVolume', 'finderYesVolume'], mute: ['finderAskMute', 'finderYesMute'],
+const FINDER_ASK = { // the question per way of checking; the answers are just «Yes» / «No»
+  power: 'finderAskPower', blank: 'finderAskBlank', volUp: 'finderAskVolume', mute: 'finderAskMute',
 };
 function renderFinder() {
   if (!$('#finder').open || !F) return;
@@ -777,9 +776,7 @@ function renderFinder() {
   $('#finderSend').textContent = tr('finderSend');
   $('#finderSend').disabled = F.busy;
   $('#finderAsk').hidden = !F.sent;
-  $('#finderQuestion').textContent = tr(FINDER_TEXT[how][0]);
-  $('#finderYes').textContent = tr(FINDER_TEXT[how][1]);
-  $('#finderNo').textContent = tr(F.i + 1 < F.variants.length ? 'finderNoNext' : 'finderNoLast');
+  $('#finderQuestion').textContent = tr(FINDER_ASK[how]);
   $('#finderYes').disabled = $('#finderNo').disabled = F.busy;
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
