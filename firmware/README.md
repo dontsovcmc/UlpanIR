@@ -214,7 +214,12 @@ make BOARD=weact APP=blink flash-isp     # или APP=remote
 ```
 
 **Наша плата, WCH-LinkE через гребёнку J1** (проверено 15.12.2026). Батарейку вынуть (3,3 В с WCH-LinkE иначе уйдут в
-CR2032 через диод Q3). Соединить GND–J1.3, 3V3–J1.8, SWDIO–J1.4, SWCLK–J1.5 (вывод 1 — квадратная площадка справа), затем:
+CR2032 через диод Q3). Соединить GND–J1.3, 3V3–J1.8, SWDIO–J1.4, SWCLK–J1.5 (вывод 1 — квадратная площадка справа);
+по желанию TX J1.6 → RX LinkE — лог пульта. Выводы J1 — `../docs/img/board-v01-j1.png`.
+
+<img src="../stand/wiring_linke_to_J1.png" width="700" alt="Провода WCH-LinkE к гребёнке J1">
+
+Затем:
 
 ```sh
 make flash-link

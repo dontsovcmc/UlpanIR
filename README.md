@@ -77,6 +77,44 @@ https://dontsovcmc.github.io/UlpanIR/
 
 [<img src="hardware/schematic/UlpanIR_schematic_easyeda.png" width="900" alt="Схема UlpanIR v0.1">](hardware/schematic/UlpanIR_schematic_easyeda.pdf)
 
+Та же схема по частям — крупно.
+
+1. Питание: CR2032 и мягкая защёлка (Q3 — ключ, Q1 держит питание по HOLD)
+
+<img src="hardware/schematic/parts/1-power.png" width="700" alt="1. Питание: CR2032 и мягкая защёлка (Q3 — ключ, Q1 держит питание по HOLD)">
+
+2. Кнопки: A — SW1 (у светодиода), B — SW2 (у петли); имена цепей BTNA_N/BTNB_N на схеме перепутаны
+
+<img src="hardware/schematic/parts/2-buttons.png" width="450" alt="2. Кнопки: A — SW1 (у светодиода), B — SW2 (у петли); имена цепей BTNA_N/BTNB_N на схеме перепутаны">
+
+3. Индикатор LED3
+
+<img src="hardware/schematic/parts/3-indicator.png" width="300" alt="3. Индикатор LED3">
+
+4. ИК-каскад: LED1, LED2 (через JP1) и ключ Q4
+
+<img src="hardware/schematic/parts/4-ir.png" width="400" alt="4. ИК-каскад: LED1, LED2 (через JP1) и ключ Q4">
+
+5. Антенна и согласование
+
+<img src="hardware/schematic/parts/5-antenna.png" width="450" alt="5. Антенна и согласование">
+
+6. Микроконтроллер CH592F: питание, кварц, выводы PA
+
+<img src="hardware/schematic/parts/6-mcu-left.png" width="550" alt="6. Микроконтроллер CH592F: питание, кварц, выводы PA">
+
+7. Кварц 32 МГц
+
+<img src="hardware/schematic/parts/7-crystal.png" width="350" alt="7. Кварц 32 МГц">
+
+8. Микроконтроллер CH592F: выводы PB и гребёнка J1
+
+<img src="hardware/schematic/parts/8-mcu-right.png" width="550" alt="8. Микроконтроллер CH592F: выводы PB и гребёнка J1">
+
+Гребёнка J1 и площадка IRK: что на каком выводе. Вывод 1 — квадратная площадка справа.
+
+<img src="docs/img/board-v01-j1.png" width="600" alt="Плата v0.1: выводы гребёнки J1 и площадка IRK">
+
 Плата сверху: кнопки SW1 и SW2, ИК-светодиоды LED1 и LED2 справа, гребёнка J1 для прошивки внизу.
 
 <img src="hardware/pcb_versions/v0.1_top_2026-12-01.png" width="500" alt="Плата v0.1, вид сверху">
