@@ -15,6 +15,7 @@ typedef enum {
     PROTO_UUID_PING = 4,
     PROTO_UUID_TEST = 5,
     PROTO_UUID_OTA = 6, /* firmware update, src/ota.h */
+    PROTO_UUID_BUTTON = 7, /* notify: a press on the remote in the config mode, since 0.6.0 */
 } proto_uuid_t;
 
 /* 128-bit UUID d5e8000N-b2f6-4b31-98c6-7923e11860fc, little-endian byte order of the BLE stack. */

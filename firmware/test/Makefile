@@ -1,7 +1,7 @@
 # Host unit tests (clang/gcc on the development machine, no hardware).
 CC ?= cc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -O1 -I../src -fsanitize=address,undefined
-TESTS = test_hid_keys test_hid_buttons test_hid_session test_ir_encode test_toggle_log test_ir_timing test_remote test_settings test_dispatch test_proto test_power test_slot test_sha256 test_ota
+TESTS = test_hid_keys test_hid_buttons test_hid_session test_ir_encode test_toggle_log test_ir_timing test_remote test_config_buttons test_settings test_dispatch test_proto test_power test_slot test_sha256 test_ota
 
 all: $(TESTS)
 	@for t in $(TESTS); do ./$$t || exit 1; done
@@ -20,6 +20,8 @@ test_ir_timing: test_ir_timing.c ../src/ir_timing.c ../src/ir_timing.h
 	$(CC) $(CFLAGS) -o $@ test_ir_timing.c ../src/ir_timing.c
 test_remote: test_remote.c ../src/remote.c ../src/remote.h
 	$(CC) $(CFLAGS) -o $@ test_remote.c ../src/remote.c
+test_config_buttons: test_config_buttons.c ../src/config_buttons.c ../src/config_buttons.h ../src/remote.c ../src/dispatch.c ../src/settings.c
+	$(CC) $(CFLAGS) -o $@ test_config_buttons.c ../src/config_buttons.c ../src/remote.c ../src/dispatch.c ../src/settings.c ../src/ir_protocols.c
 test_settings: test_settings.c ../src/settings.c ../src/settings.h ../src/hid_keys.h
 	$(CC) $(CFLAGS) -o $@ test_settings.c ../src/settings.c ../src/ir_protocols.c
 test_dispatch: test_dispatch.c ../src/dispatch.c ../src/dispatch.h ../src/settings.c ../src/settings.h ../src/remote.h

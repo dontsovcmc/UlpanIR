@@ -39,7 +39,11 @@
   .r-btn { cursor: pointer; }
   .r-btn:focus-visible { outline: none; }
   .r-btn .ring { fill: none; stroke: var(--hair); stroke-width: 1.2; transition: stroke .2s; }
-  .r-btn .key { fill: var(--well); stroke: var(--ink); stroke-width: 2; }
+  .r-btn .key { fill: var(--well); stroke: var(--ink); stroke-width: 2; transform-box: fill-box; transform-origin: center; }
+  /* a press on the remote itself (config mode): the key goes down, a ring runs out */
+  .r-btn.hit .key { animation: hit .45s ease-out; }
+  .r-btn.hit .pulse { animation: press .7s ease-out; }
+  @keyframes hit { 30% { transform: scale(.9); fill: rgba(var(--ir-rgb), .3); } 100% { transform: scale(1); } }
   .r-btn.on .ring, .r-btn:focus-visible .ring { stroke: var(--ir); stroke-width: 2; }
   body:not(.live) .r-btn.on .ring { stroke: var(--hair); stroke-width: 1.2; }
   /* before connecting: both keys pulse, they are what the teacher presses first */
@@ -661,6 +665,15 @@ document.querySelectorAll('.r-btn').forEach((g) => {
 });
 form.querySelectorAll('.panel').forEach((p) => p.addEventListener('focusin', () => focusKey(p.dataset.btn, false)));
 function emit() { const r = $('#remote'); r.classList.remove('emit'); void r.getBoundingClientRect(); r.classList.add('emit'); }
+// The teacher pressed a button on the remote (config mode): the drawing presses it too; IR mode with a code — rays,
+// as the remote sends that code (Bluetooth mode: the remote only flashes).
+function onRemotePress(b) {
+  if (!connected) return;
+  const k = b ? 'b' : 'a', s = readForm(), g = document.querySelector(`.r-btn[data-key=${k}]`);
+  focusKey(k, false);
+  g.classList.remove('hit'); void g.getBoundingClientRect(); g.classList.add('hit');
+  if (s.mode !== MODE.BLE && s[k].assigned) emit();
+}
 
 const narrow = matchMedia('(max-width: 640px)');
 function fitDrawing() {
@@ -855,6 +868,11 @@ $('#connect').addEventListener('click', async () => {
     const svc = await server.getPrimaryService(UUID.service);
     for (const k of ['config', 'status', 'ping', 'test']) ch[k] = await svc.getCharacteristic(UUID[k]);
     ch.ota = await svc.getCharacteristic(UUID.ota).catch(() => null); // firmware before 0.5.0 has none
+    ch.button = await svc.getCharacteristic(UUID.button).catch(() => null); // presses on the remote, 0.6.0 and later
+    if (ch.button) {
+      ch.button.addEventListener('characteristicvaluechanged', (e) => onRemotePress(e.target.value.getUint8(0)));
+      await gatt(() => ch.button.startNotifications()).catch(() => {}); // without them the page works as before
+    }
     fwMsg('');
     session.start(Date.now());
     sessionTimer = setInterval(onTick, 1000);

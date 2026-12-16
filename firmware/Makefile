@@ -49,7 +49,7 @@ LDFLAGS = $(ARCH) -nostartfiles -Wl,--gc-sections --specs=nano.specs --specs=nos
           -Lld -Wl,--print-memory-usage
 
 ifeq ($(APP),remote)
-APP_SRC = src/main.c src/ir_frame.c src/ir_protocols.c src/ir_encode.c src/toggle_log.c src/toggle_store.c src/remote.c src/ir_timing.c src/ir_tx.c src/settings.c src/settings_store.c src/dispatch.c src/proto.c src/ble_config.c src/log.c src/battery.c src/power.c \
+APP_SRC = src/main.c src/ir_frame.c src/ir_protocols.c src/ir_encode.c src/toggle_log.c src/toggle_store.c src/remote.c src/config_buttons.c src/ir_out.c src/ir_timing.c src/ir_tx.c src/settings.c src/settings_store.c src/dispatch.c src/proto.c src/ble_config.c src/log.c src/battery.c src/power.c \
           src/slot.c src/slot_store.c src/ota.c src/sha256.c \
           src/hid_keys.c src/hid_buttons.c src/hid_session.c src/hid_service.c src/ble_hid.c src/hal_sleep.c
 else ifeq ($(APP),blink)

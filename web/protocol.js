@@ -9,6 +9,7 @@ export const UUID = {
   ping: uuid(4),
   test: uuid(5),
   ota: uuid(6), // firmware update, firmware 0.5.0 and later
+  button: uuid(7), // notify: a press on the remote in the config mode, firmware 0.6.0 and later
 };
 
 // ping payloads: KEEP extends the config mode by 60 s, OFF ends it (the page's "Disconnect"; firmware 0.5.1 and later,
