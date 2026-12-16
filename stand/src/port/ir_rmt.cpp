@@ -29,6 +29,15 @@ bool IrRmt::begin() {
   return ok_;
 }
 
+void IrRmt::pause() {
+  if (!ok_) return;
+  ok_ = false;  // poll() из задачи «поток» больше не трогает канал
+  delay(5);
+  rmtDeinit(PIN_IR);
+}
+
+void IrRmt::resume() { begin(); }
+
 void IrRmt::start() {
   count = RMT_SYMBOLS_OF(symbols);
   rmtReadAsync(PIN_IR, symbols, &count);

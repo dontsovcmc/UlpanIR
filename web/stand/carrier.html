@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Несущая ИК пульта — замер на ESP32-C6</title>
+<link rel="icon" href="data:,">
+<!-- Частота и скважность несущей на площадке IRK пульта без осциллографа: стенд (ESP32-C6 Super Mini, прошивка
+     стенда со страницы index.html рядом) мерит уровни RMT с шагом 12,5 нс по команде `#carrier`, страница говорит
+     с ним по Web Serial. Разбор ответа — stand/src/core/carrier.cpp (carrier_format). -->
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --muted: #5b6573; --line: #d8dde4; --accent: #1f6feb;
+          --ok: #1a7f37; --err: #c62828; --warn-bg: #fff4d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --card: #1a1f25; --text: #e6e9ed; --muted: #9aa4b1; --line: #2e3540; --accent: #4c8dff;
+            --ok: #4cc26a; --err: #ff6b6b; --warn-bg: #3a3015; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 8px 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .lead, .muted { color: var(--muted); }
+  .muted { font-size: .9rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  ol { margin: 0; padding-left: 1.3em; } li { margin: 0 0 8px; }
+  table { border-collapse: collapse; margin: 6px 0 10px; } td, th { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+  button { font: inherit; padding: 10px 20px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; }
+  .big div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .big b { display: block; font-size: 2rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  .warn { background: var(--warn-bg); border-radius: 6px; padding: 10px 12px; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto; max-height: 160px; font-size: .85rem; margin: 10px 0 0; }
+  .wiring { margin: 0; }
+  .wiring svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 8px; }
+  .wiring figcaption { margin-top: 8px; }
+  .wire { fill: none; stroke-width: 14; stroke-linejoin: round; stroke-linecap: round; }
+  .wire.red { stroke: #e5322d; } .wire.black { stroke: #222; } .wire.yellow { stroke: #f2b705; }
+  .wire.res { stroke: #8a8a8a; stroke-width: 6; }
+  .ring { fill: none; stroke-width: 8; } .ring.red { stroke: #e5322d; } .ring.black { stroke: #fff; }
+  .ring.yellow { stroke: #f2b705; } .ring.btn { stroke: #4fa3ff; stroke-dasharray: 18 12; }
+  .lbl { font: 700 34px system-ui, sans-serif; fill: #1b1f24; stroke: #fff; stroke-width: 8px; paint-order: stroke; }
+  .lbl.small { font-size: 26px; font-weight: 500; }
+  .mini { fill: #1d3557; } .usb { fill: #bbb; }
+  .pin { fill: #f2c94c; stroke: #fff; stroke-width: 3; }
+  .pinlbl { font: 700 26px system-ui, sans-serif; fill: #fff; }
+  .resbody { fill: #d9b38c; stroke: #8a6a4a; stroke-width: 3; }
+  .resbody + text { fill: #3b2a18; }
+  .c-red { color: #e5322d; } .c-black { color: inherit; } .c-yellow { color: #c99400; }
+  .steps li { margin-bottom: 12px; }
+  [hidden] { display: none !important; }
+  a { color: var(--accent); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Несущая ИК пульта: частота и скважность</h1>
+  <p class="lead">Без осциллографа — на ESP32-C6 Super Mini с прошивкой стенда.</p>
+
+  <section class="card">
+    <h2>Подключение</h2>
+    <figure class="wiring">
+      <svg viewBox="0 0 1430 1410" role="img" aria-label="Провода от Super Mini к плате пульта: 3V3 к BAT, GND к GND, 5 к площадке IRK; резистор 1 кОм между 3V3 и 5">
+        <image href="board-v01-top.png" x="0" y="0" width="1430" height="980"/>
+        <!-- выделить точки на плате -->
+        <circle cx="328" cy="857" r="44" class="ring red"/>
+        <circle cx="938" cy="857" r="44" class="ring black"/>
+        <circle cx="1245" cy="785" r="44" class="ring yellow"/>
+        <circle cx="950" cy="495" r="118" class="ring btn"/>
+        <text x="1075" y="410" class="lbl">кнопка A</text>
+        <text x="1300" y="720" class="lbl" text-anchor="middle">IRK</text>
+        <!-- провода -->
+        <path d="M560 1200 V1060 H328 V880" class="wire red"/>
+        <path d="M700 1200 V1020 H938 V880" class="wire black"/>
+        <path d="M840 1200 V1110 H1245 V808" class="wire yellow"/>
+        <text x="340" y="1046" class="lbl">3V3 → BAT</text>
+        <text x="712" y="1006" class="lbl">GND → GND</text>
+        <text x="860" y="1096" class="lbl">5 → IRK</text>
+        <!-- Super Mini, условно -->
+        <rect x="420" y="1170" width="560" height="190" rx="18" class="mini"/>
+        <rect x="370" y="1230" width="56" height="70" rx="8" class="usb"/>
+        <text x="360" y="1275" class="lbl" text-anchor="end">USB → компьютер</text>
+        <text x="700" y="1395" class="lbl small" text-anchor="middle">ESP32-C6 Super Mini (выводы — по подписям на плате)</text>
+        <circle cx="560" cy="1200" r="14" class="pin"/><circle cx="700" cy="1200" r="14" class="pin"/><circle cx="840" cy="1200" r="14" class="pin"/>
+        <text x="538" y="1240" class="pinlbl" text-anchor="end">3V3</text>
+        <text x="700" y="1245" class="pinlbl" text-anchor="middle">GND</text>
+        <text x="862" y="1240" class="pinlbl">5</text>
+        <!-- резистор 1 кОм между 3V3 и 5, лежит на плате Super Mini -->
+        <path d="M560 1214 V1290 H620 M780 1290 H840 V1214" class="wire res"/>
+        <rect x="620" y="1272" width="160" height="36" rx="6" class="resbody"/>
+        <text x="700" y="1298" class="pinlbl" text-anchor="middle">1 кОм</text>
+      </svg>
+      <figcaption>Три провода: <b class="c-red">красный</b> 3V3 → BAT (крайний левый вывод J1),
+        <b class="c-black">чёрный</b> GND → GND (третий справа), <b class="c-yellow">жёлтый</b> вывод 5 → круглая площадка
+        IRK над J1. Резистор 1 кОм — между выводами 3V3 и 5 Super Mini.</figcaption>
+    </figure>
+  </section>
+
+  <section class="card">
+    <h2>Что делать</h2>
+    <ol class="steps">
+      <li>Прошить Super Mini прошивкой стенда, в которой есть замер несущей: <a href="./">страница стенда</a>
+        или с компьютера <code>make -C stand flash</code>. Один раз.</li>
+      <li>Вынуть батарейку из пульта — пульт будет питаться от Super Mini.</li>
+      <li>Подключить три провода, как на картинке выше.</li>
+      <li>Поставить резистор 1 кОм между выводами 3V3 и 5 Super Mini. Можно без него: частота будет точной, а
+        скважность выйдет на 5–8 % больше настоящей.</li>
+      <li>Вставить Super Mini кабелем USB в компьютер. Эту страницу открыть в Chrome или Edge.</li>
+      <li>Нажать «Подключить стенд» и в окне выбрать порт <code>USB JTAG/serial debug unit</code>.
+        <div class="row" style="margin-top:8px">
+          <button id="connect">Подключить стенд</button>
+          <span id="state" class="muted"></span>
+        </div></li>
+      <li>Нажать «Измерить» и, пока идут 5 секунд, <b>просто нажимать кнопку A на пульте</b> — 3–5 коротких
+        нажатий. Подойдёт любая кнопка, которая отправляет код проектору.
+        <div class="row" style="margin-top:8px">
+          <button id="measure" disabled>Измерить (5 с)</button>
+          <span id="countdown" class="muted"></span>
+        </div></li>
+      <li>Посмотреть цифры ниже. Зелёные — в норме, красные — нет. Прислать скриншот.</li>
+    </ol>
+    <div class="big" id="result" hidden>
+      <div>Частота<b id="hz">—</b><span id="hzNote" class="muted"></span></div>
+      <div>Ключ открыт (скважность)<b id="duty">—</b><span id="dutyNote" class="muted"></span></div>
+      <div>Период<b id="period">—</b><span id="spread" class="muted"></span></div>
+    </div>
+    <pre id="log" hidden></pre>
+  </section>
+
+  <section class="card">
+    <h2>Чего ждать</h2>
+    <ul>
+      <li>Частота — протокола кнопки: NEC, Samsung, LG — 38 кГц (период 26,3 мкс), RC5/RC6 — 36 кГц, Sony — 40 кГц. Допуск
+        приёмника — около ±2 %; дальше дальность заметно падает.</li>
+      <li>Ключ открыт — около трети периода (33 %): так задано в прошивке (<code>firmware/src/ir_timing.c</code>).</li>
+      <li>Длинный заголовок NEC (9 мс) стенд обрезает до 96 периодов — на частоту это не влияет.</li>
+    </ul>
+  </section>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const ESPRESSIF = 0x303a;
+const RE = /carrier: ([\d.]+) кГц, период ([\d.]+) мкс \(([\d.]+)–([\d.]+) кГц\), ключ открыт (\d+) % периода, периодов (\d+), пачек (\d+)/;
+let port = null, writer = null, buf = '', waiting = null;
+
+function state(text, cls = 'muted') { $('#state').textContent = text; $('#state').className = cls; }
+function log(line) { const l = $('#log'); l.hidden = false; l.textContent += line + '\n'; l.scrollTop = l.scrollHeight; }
+
+if (!('serial' in navigator)) { state('Нужен Chrome или Edge на компьютере (Web Serial).', 'err'); $('#connect').disabled = true; }
+
+async function readLoop() {
+  const dec = new TextDecoderStream();
+  port.readable.pipeTo(dec.writable).catch(() => {});
+  const reader = dec.readable.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, '');
+        buf = buf.slice(i + 1);
+        if (!line.startsWith('# ')) continue; // лог пульта, если J1.6 подключён
+        log(line);
+        if (waiting && line.startsWith('# carrier:') && !line.includes('жду')) { waiting(line.slice(2)); waiting = null; }
+      }
+    }
+  } catch { /* порт закрыт */ }
+  state('Стенд отключён', 'err');
+  $('#measure').disabled = true; $('#connect').disabled = false;
+}
+
+$('#connect').addEventListener('click', async () => {
+  try {
+    port = await navigator.serial.requestPort({ filters: [{ usbVendorId: ESPRESSIF }] });
+    await port.open({ baudRate: 115200 });
+    writer = port.writable.getWriter();
+    readLoop();
+    await writer.write(new TextEncoder().encode('#info\n'));
+    state('Стенд подключён', 'ok');
+    $('#connect').disabled = true; $('#measure').disabled = false;
+  } catch (e) {
+    if (e?.name !== 'NotFoundError') state(`Не подключился: ${e?.message ?? e}`, 'err');
+  }
+});
+
+function verdict(hz) {
+  const near = [36000, 38000, 40000, 56000].reduce((a, b) => (Math.abs(b - hz) < Math.abs(a - hz) ? b : a));
+  const dev = (hz - near) / near * 100;
+  return { near, dev, ok: Math.abs(dev) <= 2 };
+}
+
+$('#measure').addEventListener('click', async () => {
+  $('#measure').disabled = true;
+  state('');
+  const answer = new Promise((res) => { waiting = res; });
+  let left = 5;
+  $('#countdown').textContent = `жмите кнопку A… ${left}`;
+  const tick = setInterval(() => { left--; $('#countdown').textContent = left > 0 ? `жмите кнопку A… ${left}` : 'считаю…'; if (left <= 0) clearInterval(tick); }, 1000);
+  await writer.write(new TextEncoder().encode('#carrier 5000\n'));
+  const line = await Promise.race([answer, new Promise((res) => setTimeout(() => res(null), 9000))]);
+  clearInterval(tick); $('#countdown').textContent = '';
+  $('#measure').disabled = false;
+  if (!line) { state('Стенд не ответил. Прошивка стенда новая (с командой #carrier)?', 'err'); return; }
+  const m = line.match(RE);
+  if (!m) {
+    state(line.includes('нет вывода') ? 'Эта плата стенда (S3) не умеет мерить несущую — нужен C6.'
+      : 'Несущей нет: проверьте провод GPIO5 → IRK, общую землю и что пульт включился (нажатие кнопки с кодом).', 'err');
+    return;
+  }
+  const hz = parseFloat(m[1]) * 1000, duty = Number(m[5]);
+  const v = verdict(hz);
+  $('#result').hidden = false;
+  $('#hz').textContent = `${m[1]} кГц`;
+  $('#hz').className = v.ok ? 'ok' : 'err';
+  $('#hzNote').textContent = `${v.dev >= 0 ? '+' : ''}${v.dev.toFixed(1)} % от ${v.near / 1000} кГц — ${v.ok ? 'в допуске' : 'вне допуска ±2 %'}`;
+  $('#duty').textContent = `${duty} %`;
+  $('#duty').className = duty >= 25 && duty <= 40 ? 'ok' : 'err';
+  $('#dutyNote').textContent = 'ожидание ~33 %; без резистора 1 кОм — на 5–8 % больше';
+  $('#period').textContent = `${m[2]} мкс`;
+  $('#spread').textContent = `разброс ${m[3]}–${m[4]} кГц, периодов ${m[6]}, пачек ${m[7]}`;
+  state('Готово', 'ok');
+});
+</script>
+</body>
+</html>

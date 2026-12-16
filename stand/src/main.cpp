@@ -9,6 +9,7 @@
 #include "core/stand.h"
 #include "port/adc_vbat.h"
 #include "port/ble_client.h"
+#include "port/carrier_rmt.h"
 #include "port/debug_rvswd.h"
 #include "port/host_usb.h"
 #include "port/ir_rmt.h"
@@ -32,8 +33,9 @@ core::IrGate ir_gate;
 HeapMemory heap;
 UartLog uart_log;
 IrRmt ir;
+CarrierRmt carrier(ir);
 
-core::Stand stand(core::Deps{console, reader, clock_esp, lines, adc, debug, ble, ir_gate, heap, FW_VERSION});
+core::Stand stand(core::Deps{console, reader, clock_esp, lines, adc, debug, ble, ir_gate, heap, carrier, FW_VERSION});
 
 void stream_task(void *) {
   uint8_t buf[256];
