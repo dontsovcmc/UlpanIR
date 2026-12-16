@@ -1,4 +1,4 @@
-# Firmware release of the remote (openspec/changes/add-web-fw-update). On a tag v<major>.<minor>.<patch>, annotated,
+# Firmware release of the remote (openspec/changes/archive/2026-12-16-add-web-fw-update). On a tag v<major>.<minor>.<patch>, annotated,
 # whose message is the release notes:
 #   make test, make release (version must equal src/config.h), GitHub Release with the slot images, the full image,
 #   .sha256 and latest.json, then pages.yml publishes them in web/fw/ for the update page.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Release files for the firmware update page (openspec/changes/add-web-fw-update, design.md decision 7).
+"""Release files for the firmware update page (openspec/changes/archive/2026-12-16-add-web-fw-update, design.md decision 7).
 
     python3 tools/release.py --version 0.5.0 --build build/ulpanir --out build/release [--notes notes.md]
 
