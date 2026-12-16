@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   UUID, DEVICE_REJECTED, defaults, validate, encodeBlock, decodeBlock, decodeStatus, testPayload, hex, parseHex,
   Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN, MODE, KEYS, KEY_LIST, hidKind,
-  OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes, errorReason,
+  OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes, errorReason, withTimeout,
 } from '../protocol.js';
 import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
 import { DEVICES, findPreset, finderVariants, byName } from '../devices.js';
@@ -441,4 +441,14 @@ test('errorReason: browser and Bluetooth errors → a text for people in both la
   // the technical text never reaches the page
   for (const l of Object.keys(LANGS)) for (const k of ['connectFailed', 'deviceRejected', 'fwFailed'])
     assert.ok(STRINGS[l][k].includes('{why}') && !STRINGS[l][k].includes('{error}'), `${l}.${k}`);
+});
+
+test('withTimeout: the answer in time passes, silence becomes TimeoutError → whyTimeout', async () => {
+  assert.equal(await withTimeout(Promise.resolve(7), 50), 7);
+  await assert.rejects(withTimeout(Promise.reject(new Error('GATT Error')), 50), /GATT Error/);
+  const silent = new Promise(() => {});
+  const e = await withTimeout(silent, 20).catch((x) => x);
+  assert.equal(e.name, 'TimeoutError');
+  assert.equal(errorReason(e), 'whyTimeout');
+  assert.ok(OTA.answerMs >= 5000, 'a 4 KB erase plus a write fits easily');
 });
