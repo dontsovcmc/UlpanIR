@@ -6,7 +6,8 @@ import {
   Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN, MODE, KEYS, KEY_LIST, hidKind, keysFor,
   OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes, errorReason, withTimeout,
 } from '../protocol.js';
-import { STRINGS, LANGS, DEFAULT_LANG, FLAGS, dirOf, t } from '../i18n.js';
+import { STRINGS, LANGS, DEFAULT_LANG, FLAGS, dirOf, t, readmeUrl, REPO_URL } from '../i18n.js';
+import { readFileSync } from 'node:fs';
 import { DEVICES, findPreset, finderVariants, byName } from '../devices.js';
 
 // Same bytes as firmware/test/test_settings.c and docs/ble_protocol.md: IR mode, keys next/previous,
@@ -197,6 +198,16 @@ test('i18n: every language has a flag drawn as a picture, not an emoji', () => {
     assert.ok(svg.startsWith('<svg'), lang);
     assert.equal(/[\u{1F1E6}-\u{1F1FF}]/u.test(svg), false, lang); // regional indicator letters: Windows shows "GB"
     assert.equal(/\sid=/.test(svg), false, lang); // the flag is drawn twice (button and list): no ids
+  }
+});
+
+test('i18n: the GitHub link opens the README in the page language; every README links to all the others', () => {
+  const file = (lang) => (lang === DEFAULT_LANG ? 'README.md' : `README.${lang}.md`);
+  assert.equal(readmeUrl('en'), `${REPO_URL}#readme`);
+  assert.equal(readmeUrl('he'), `${REPO_URL}/blob/main/README.he.md`);
+  for (const lang of Object.keys(LANGS)) {
+    const text = readFileSync(new URL(`../../${file(lang)}`, import.meta.url), 'utf8'); // throws if there is none
+    for (const other of Object.keys(LANGS)) assert.ok(text.includes(`](${file(other)})`), `${file(lang)} -> ${file(other)}`);
   }
 });
 

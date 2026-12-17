@@ -1,47 +1,42 @@
 # UlpanIR
 
-ИК-пульт на две кнопки в корпусе селфи-брелока. Первая цель — включать и
-выключать проектор Optoma X341. Питание — CR2032.
+[<img src="docs/img/flags/en.svg" width="24" height="18" alt=""> English](README.md) ·
+[<img src="docs/img/flags/ru.svg" width="24" height="18" alt=""> Русский](README.ru.md) ·
+[<img src="docs/img/flags/he.svg" width="24" height="18" alt=""> עברית](README.he.md)
 
-## Страница настройки
+A small two-button remote on a key ring, made for teachers in the classroom. Press a button — the projector turns
+on or off. You choose what each button does, from your computer, in a couple of minutes.
 
-Пульт настраивают с компьютера по Bluetooth: зажать обе кнопки на 4 секунды, открыть
-https://dontsovcmc.github.io/UlpanIR/ в Chrome или Edge, нажать «Подключить» и выбрать «UlpanIR» в списке.
-Изменения сохраняются в пульт сразу. Подробно — [web/README.md](web/README.md).
+## What it can do
 
-<img src="docs/img/web-1-connect.png" width="400" alt="Подключение пульта">
+- **Projector and TV.** On/off, blank screen, freeze frame, volume, mute, switch input. Codes for Optoma projectors
+  and Panasonic TVs are ready to choose from a list.
+- **Don't know the projector model?** Press “I don't know the model”: the page tries the codes one by one and asks
+  if it worked. You answer “Yes” or “No”.
+- **Laptop and phone (Bluetooth).** Turn slides, take a photo with the phone camera, record video on an iPhone.
+- **Battery.** One CR2032 coin cell. Between presses the remote is fully off and uses no power.
 
-**Режим пульта.** ИК — для проектора и телевизора, Bluetooth — для ноутбука и телефона.
+## How to set it up
 
-<img src="docs/img/web-2-mode.png" width="400" alt="Режим пульта: ИК или Bluetooth">
+1. Hold both buttons on the remote for 4 seconds, until the light starts blinking.
+2. Open **https://dontsovcmc.github.io/UlpanIR/** in Chrome or Edge — on a computer with Bluetooth or on an
+   Android phone.
+3. Press “Connect” and choose “UlpanIR” in the list.
+4. Choose what each button does. Everything is saved to the remote right away; “Test” sends the code at once.
+5. Done — press “Disconnect”.
 
-**ИК-пульт.** Для каждой кнопки — устройство, марка, модель и кнопка с пульта проектора. «Проверить» сразу отправляет код.
+<img src="docs/img/readme-en-1.png" width="320" alt="Connecting the remote"> <img src="docs/img/readme-en-2.png" width="320" alt="Choosing the code for a button">
 
-<img src="docs/img/web-3-ir.png" width="400" alt="ИК-пульт: код для кнопки">
+## The light on the remote
 
-**Не знаю модель.** Страница по очереди предлагает коды, учитель отвечает «Да» или «Нет».
+- **On while you press** — the remote is sending the code.
+- **Blinks twice** — this button has no code yet: set it up on the page.
+- **Keeps blinking** — setup mode. If nothing happens for a minute, the remote turns off.
+- **Fades out slowly after a press** — the battery is low, time to replace the CR2032.
 
-<img src="docs/img/web-4-finder.png" width="400" alt="Подбор кода, если модель неизвестна">
+For developers: [development.md](development.md) (in Russian).
 
-**Bluetooth.** Кнопки листают слайды на ноутбуке или делают снимок на телефоне.
+## License
 
-<img src="docs/img/web-5-bluetooth.png" width="400" alt="Режим Bluetooth">
-
-## Как работает
-
-- **Нажали кнопку** — пульт отправляет её код проектору; пока держите — код повторяется. Огонёк горит, пока
-  идёт сигнал.
-- **Кнопке не назначен код** — огонёк мигает дважды, проектору ничего не уходит.
-- **Обе кнопки на 4 секунды** — режим настройки: огонёк мигает, пульт ждёт страницу настройки. Если за минуту
-  ничего не происходит, пульт выключается.
-- **Между нажатиями** пульт выключен полностью и батарейку не тратит.
-- **Батарейка садится** — пульт всё равно отправляет код, а потом предупреждает: огонёк плавно гаснет за 2 секунды.
-  Пора менять CR2032.
-
-Для разработчиков — устройство, схема, решения и структура репозитория: [development.md](development.md).
-
-## Лицензия
-
-[MIT](LICENSE).
-
-Спасибо [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) (CC0) за помощь с кодами кнопок.
+[MIT](LICENSE). Thanks to [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) (CC0) for help with the button
+codes.

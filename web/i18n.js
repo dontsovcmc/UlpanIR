@@ -7,6 +7,10 @@ export const LANGS = { en: 'English', ru: 'Русский', he: 'עברית' };
 export const RTL = new Set(['he']);
 export const dirOf = (lang) => (RTL.has(lang) ? 'rtl' : 'ltr');
 
+// The project on GitHub: the README in the page language (README.md is English, the others README.<lang>.md).
+export const REPO_URL = 'https://github.com/dontsovcmc/UlpanIR';
+export const readmeUrl = (lang) => (lang === DEFAULT_LANG ? `${REPO_URL}#readme` : `${REPO_URL}/blob/main/README.${lang}.md`);
+
 // Flags for the language list, drawn as pictures: Windows has no flag emoji and shows "GB", "IL" instead.
 // Drawn twice (the button and the list), so no ids; the box is 4:3, wider flags are cut at the sides.
 const flag = (viewBox, body) => `<svg viewBox="${viewBox}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>`;
@@ -105,6 +109,7 @@ export const STRINGS = {
     sendB: 'Test',
     block: 'Settings block:',
     footer: 'Works in Chrome and Edge (Windows, macOS, Linux, Android) over HTTPS. Protocol: docs/ble_protocol.md.',
+    github: 'About the remote and instructions — on GitHub',
     longTitle: 'The remote will disconnect in {seconds} s',
     longText: 'This session has been going on for a while. Continue the setup?',
     continue: 'Continue',
@@ -277,6 +282,7 @@ export const STRINGS = {
     sendB: 'Проверить',
     block: 'Блок настроек:',
     footer: 'Работает в Chrome и Edge (Windows, macOS, Linux, Android) по HTTPS. Протокол — docs/ble_protocol.md.',
+    github: 'О пульте и инструкция — на GitHub',
     longTitle: 'Пульт отключится через {seconds} с',
     longText: 'Сессия длится уже долго. Продолжить настройку?',
     continue: 'Продолжить',
@@ -449,6 +455,7 @@ export const STRINGS = {
     sendB: 'בדיקה',
     block: 'בלוק הגדרות:',
     footer: 'עובד בדפדפנים Chrome ו-Edge ב-Windows, macOS, Linux ו-Android, דרך HTTPS. פרוטוקול: docs/ble_protocol.md',
+    github: 'על השלט והוראות שימוש — ב-GitHub',
     longTitle: 'השלט יתנתק בעוד {seconds} שניות',
     longText: 'החיבור פתוח כבר זמן רב. להמשיך בהגדרה?',
     continue: 'המשך',
