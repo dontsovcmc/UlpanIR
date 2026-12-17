@@ -2,16 +2,16 @@
 
 Параметры, с которыми заказываются плата и пайка у JLCPCB. Количество задаётся при заказе. Названия параметров — как на сайте JLCPCB.
 
-Файлы из этой папки: `Gerber_UlpanIR_v0.1_0.8mm_2026-12-01.zip`, `UlpanIR_BOM_jlcpcb.csv`, `UlpanIR_CPL_jlcpcb.csv`.
+Файлы из этой папки: `Gerber_UlpanIR_v0.2_0.8mm_2026-12-17.zip`, `UlpanIR_BOM_jlcpcb.csv`, `UlpanIR_CPL_jlcpcb.csv`.
 
 ## 1. Изготовление платы (PCB prototype)
 
 | Параметр JLCPCB | Значение | Примечание |
 |---|---|---|
-| Gerber file | `Gerber_UlpanIR_v0.1_0.8mm_2026-12-01.zip` | |
+| Gerber file | `Gerber_UlpanIR_v0.2_0.8mm_2026-12-17.zip` | |
 | Base Material | FR-4 | |
 | Layers | 2 | |
-| Dimension | 33.75 × 22.5 mm | определил калькулятор по контуру |
+| Dimension | 37.18 × 22.5 mm (v0.2; у v0.1 — 33.75 × 22.5) | определяет калькулятор по контуру |
 | Product Type | Industrial/Consumer electronics | |
 | Different Design | 1 | |
 | Delivery Format | Single PCB | без панели |
