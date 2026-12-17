@@ -98,6 +98,7 @@ export const DEVICES = {
         models: {
           tzz00000009a: {
             name: 'TZZ00000009A',
+            remoteModel: true, // the name is the TV remote's model, not the TV's: the list shows «TZZ00000009A (remote)»
             note: 'notePanasonic',
             buttons: {
               powerToggle: { protocol: IRP.KASEIKYO, address: 0x00200280, command: 0x03d0 },

@@ -6,7 +6,7 @@ import {
   Session, IRP, PROTOCOLS, protocolInfo, BLOCK_LEN, MODE, KEYS, KEY_LIST, hidKind, keysFor,
   OTA, PING, compareVersions, parseLatest, updatePlan, otaBegin, otaChunks, otaEnd, sha256Hex, hexToBytes, errorReason, withTimeout,
 } from '../protocol.js';
-import { STRINGS, LANGS, DEFAULT_LANG, t } from '../i18n.js';
+import { STRINGS, LANGS, DEFAULT_LANG, FLAGS, dirOf, t } from '../i18n.js';
 import { DEVICES, findPreset, finderVariants, byName } from '../devices.js';
 
 // Same bytes as firmware/test/test_settings.c and docs/ble_protocol.md: IR mode, keys next/previous,
@@ -154,11 +154,50 @@ test('device: one rejection code', () => {
   assert.equal(DEVICE_REJECTED, 0x80);
 });
 
-test('i18n: English by default, Russian available', () => {
+test('i18n: English by default, Russian and Hebrew available', () => {
   assert.equal(DEFAULT_LANG, 'en');
-  assert.deepEqual(Object.keys(LANGS), ['en', 'ru']);
+  assert.deepEqual(Object.keys(LANGS), ['en', 'ru', 'he']);
   assert.equal(t('en', 'connect'), 'Connect');
   assert.equal(t('ru', 'connect'), 'Подключить');
+  assert.equal(t('he', 'connect'), 'חיבור');
+});
+
+test('i18n: Hebrew is right to left, the others left to right', () => {
+  assert.equal(dirOf('he'), 'rtl');
+  assert.equal(dirOf('en'), 'ltr');
+  assert.equal(dirOf('ru'), 'ltr');
+});
+
+test('i18n: right-to-left texts isolate their placeholders, the others do not', () => {
+  const p = { name: 'UlpanIR_5E55', firmware: '0.7.1', volts: '2.95' };
+  const he = t('he', 'deviceLine', p);
+  for (const v of Object.values(p)) assert.ok(he.includes(`\u2068${v}\u2069`), v);
+  assert.equal(t('en', 'deviceLine', p), 'UlpanIR_5E55 · firmware 0.7.1 · battery 2.95 V');
+  assert.equal(/[\u2068\u2069]/.test(t('ru', 'deviceLine', p)), false);
+});
+
+test('i18n: a bare number is not isolated, so "%" stays next to it in Hebrew', () => {
+  // an isolated 45 followed by "%" shows as «%45» right to left
+  assert.ok(t('he', 'fwSending', { percent: 45 }).includes(' 45%.'));
+  assert.ok(t('he', 'fwDownloading', { version: '0.7.1', percent: 45 }).includes('\u20680.7.1\u2069'));
+});
+
+test('i18n: Hebrew texts are translated', () => {
+  // only key names, the mode name and file names stay in Latin letters
+  const latinOnly = new Set(['modeBle', 'keyEnter', 'keyShortEnter', 'keyCapEnter', 'keyCapPageUp', 'keyCapPageDown']);
+  for (const [k, en] of Object.entries(STRINGS.en)) {
+    if (latinOnly.has(k) || !/[A-Za-z]{2}/.test(en.replace(/\{\w+\}/g, ''))) continue;
+    assert.match(STRINGS.he[k], /[\u05D0-\u05EA]/, `he.${k}`);
+  }
+});
+
+test('i18n: every language has a flag drawn as a picture, not an emoji', () => {
+  assert.deepEqual(Object.keys(FLAGS), Object.keys(LANGS));
+  for (const [lang, svg] of Object.entries(FLAGS)) {
+    assert.ok(svg.startsWith('<svg'), lang);
+    assert.equal(/[\u{1F1E6}-\u{1F1FF}]/u.test(svg), false, lang); // regional indicator letters: Windows shows "GB"
+    assert.equal(/\sid=/.test(svg), false, lang); // the flag is drawn twice (button and list): no ids
+  }
 });
 
 test('i18n: every language has every key with the same placeholders', () => {
