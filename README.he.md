@@ -1,15 +1,17 @@
 <div dir="rtl">
 
-# UlpanIR
+# UlpanIR – שלט משלכם למקרן. על צרור המפתחות.
 
 [<img src="docs/img/flags/en.svg" width="24" height="18" alt=""> English](README.md) ·
 [<img src="docs/img/flags/ru.svg" width="24" height="18" alt=""> Русский](README.ru.md) ·
 [<img src="docs/img/flags/he.svg" width="24" height="18" alt=""> עברית](README.he.md)
 
-<img src="docs/img/selfie-button.png" align="left" width="140" alt="לחצן סלפי Bluetooth בדולר אחד: UlpanIR בנוי בתוך המארז שלו">
+<img src="docs/img/readme-hero.jpg" width="100%" alt="UlpanIR על המפתחות, המקרן בכיתה">
+
+<img src="docs/img/readme-remote.jpg" align="left" width="240" alt="UlpanIR על צרור מפתחות וסוללת CR2032">
 
 שלט קטן עם שני כפתורים על מחזיק מפתחות, בשביל המורה בכיתה. הוא בנוי בתוך המארז של לחצן סלפי Bluetooth שעולה
-דולר אחד, כמו בתמונה: אותו מארז ואותם כפתורים, ובפנים – לוח אלקטרוני חדש. מה עושה כל כפתור בוחרים לבד, מהמחשב,
+דולר אחד: אותו מארז ואותם כפתורים, ובפנים – לוח אלקטרוני חדש. מה עושה כל כפתור בוחרים לבד, מהמחשב,
 בתוך כמה דקות.
 
 לשלט יש שני מצבים, ועוברים ביניהם בדף ההגדרה.

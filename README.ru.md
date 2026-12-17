@@ -1,13 +1,15 @@
-# UlpanIR
+# UlpanIR — свой пульт от проектора. На ваших ключах.
 
 [<img src="docs/img/flags/en.svg" width="24" height="18" alt=""> English](README.md) ·
 [<img src="docs/img/flags/ru.svg" width="24" height="18" alt=""> Русский](README.ru.md) ·
 [<img src="docs/img/flags/he.svg" width="24" height="18" alt=""> עברית](README.he.md)
 
-<img src="docs/img/selfie-button.png" align="right" width="140" alt="Bluetooth-селфи-кнопка за $1: в её корпусе собран UlpanIR">
+<img src="docs/img/readme-hero.jpg" width="100%" alt="UlpanIR на ключах, проектор в классе">
+
+<img src="docs/img/readme-remote.jpg" align="right" width="240" alt="UlpanIR на связке ключей и батарейка CR2032">
 
 Маленький пульт на две кнопки, на брелоке — для учителя в классе. Он собран в корпусе Bluetooth-селфи-кнопки за $1,
-как на картинке: корпус и кнопки те же, внутри — новая плата. Что делает каждая кнопка, выбираете сами, с
+корпус и кнопки те же, внутри — новая плата. Что делает каждая кнопка, выбираете сами, с
 компьютера, за пару минут.
 
 У пульта два режима, переключаются на странице настройки.

@@ -1,14 +1,16 @@
-# UlpanIR
+# UlpanIR — your own projector remote. On your keys.
 
 [<img src="docs/img/flags/en.svg" width="24" height="18" alt=""> English](README.md) ·
 [<img src="docs/img/flags/ru.svg" width="24" height="18" alt=""> Русский](README.ru.md) ·
 [<img src="docs/img/flags/he.svg" width="24" height="18" alt=""> עברית](README.he.md)
 
-<img src="docs/img/selfie-button.png" align="right" width="140" alt="A $1 Bluetooth selfie button: UlpanIR lives in its case">
+<img src="docs/img/readme-hero.jpg" width="100%" alt="UlpanIR on your keys, the projector in the classroom">
+
+<img src="docs/img/readme-remote.jpg" align="right" width="240" alt="UlpanIR on a key ring with a CR2032 battery">
 
 A small two-button remote on a key ring, made for teachers in the classroom. It lives in the case of a $1 Bluetooth
-selfie button, like the one in the picture: the same case and buttons, new electronics inside. You choose what each
-button does, from your computer, in a couple of minutes.
+selfie button: the same case and buttons, new electronics inside. You choose what each button does, from your
+computer, in a couple of minutes.
 
 The remote has two modes; you switch between them on the setup page.
 
