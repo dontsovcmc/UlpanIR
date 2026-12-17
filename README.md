@@ -4,7 +4,7 @@
 [<img src="docs/img/flags/ru.svg" width="24" height="18" alt=""> Русский](README.ru.md) ·
 [<img src="docs/img/flags/he.svg" width="24" height="18" alt=""> עברית](README.he.md)
 
-<img src="docs/img/readme-hero.jpg" width="100%" alt="UlpanIR on your keys, the projector in the classroom">
+<img src="docs/img/readme-hero.jpg" width="400" alt="UlpanIR on your keys, the projector in the classroom">
 
 <img src="docs/img/readme-remote.jpg" align="right" width="240" alt="UlpanIR on a key ring with a CR2032 battery">
 

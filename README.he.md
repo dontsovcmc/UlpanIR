@@ -6,7 +6,7 @@
 [<img src="docs/img/flags/ru.svg" width="24" height="18" alt=""> Русский](README.ru.md) ·
 [<img src="docs/img/flags/he.svg" width="24" height="18" alt=""> עברית](README.he.md)
 
-<img src="docs/img/readme-hero.jpg" width="100%" alt="UlpanIR על המפתחות, המקרן בכיתה">
+<img src="docs/img/readme-hero.jpg" width="400" alt="UlpanIR על המפתחות, המקרן בכיתה">
 
 <img src="docs/img/readme-remote.jpg" align="left" width="240" alt="UlpanIR על צרור מפתחות וסוללת CR2032">
 
