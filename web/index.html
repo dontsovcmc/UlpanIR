@@ -6,7 +6,7 @@
 <title>UlpanIR remote setup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Hebrew:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --paper: #EDF0F3; --panel: #FBFCFD; --ink: #0F1720; --steel: #5B6878; --hair: #CDD4DC; --well: #F2F5F8;
@@ -15,6 +15,10 @@
     --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   }
+  /* Hebrew: the Plex family's Hebrew font (Unbounded and Plex have no Hebrew letters). Only for Hebrew: the font also
+     carries Latin, and in the other languages the browser would download it for a stray sign */
+  :root[lang=he] { --display: "Unbounded", "IBM Plex Sans Hebrew", sans-serif; --body: "IBM Plex Sans Hebrew", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", "IBM Plex Sans Hebrew", ui-monospace, monospace; }
   * { box-sizing: border-box; }
   html { background: var(--paper); }
   body { margin: 0; color: var(--ink); font: 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
@@ -60,7 +64,7 @@
   @keyframes ray { 0% { opacity: .3; transform: translateY(6px); } 25% { opacity: 1; } 100% { opacity: .3; transform: translateY(0); } }
 
   /* what to do, in the order it is done */
-  .steps { list-style: none; padding: 0; margin: 8px auto 0; max-width: 560px; display: grid; gap: 14px; text-align: left; }
+  .steps { list-style: none; padding: 0; margin: 8px auto 0; max-width: 560px; display: grid; gap: 14px; text-align: start; }
   .steps li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start; }
   .steps .n { font: 500 14px/1 var(--display); width: 36px; height: 36px; border: 1px solid var(--ink); border-radius: 50%; display: grid; place-items: center; }
   .steps p { margin: 6px 0 0; font-size: 17px; }
@@ -94,10 +98,10 @@
   .preview-bar { display: none; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 16px; padding: 12px 18px; border: 1px dashed var(--steel);
     border-radius: 14px; background: var(--panel); color: var(--steel); font-size: 15px; }
   body.browsing:not(.connected) .preview-bar { display: flex; }
-  .preview-bar button.link { margin-left: auto; }
+  .preview-bar button.link { margin-inline-start: auto; }
 
   .panel { border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 20px 24px 24px; min-width: 0; margin: 0; }
-  .panel legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; display: flex; align-items: center; gap: 14px; }
+  .panel legend { float: inline-start; width: 100%; padding: 0; margin: 0 0 12px; display: flex; align-items: center; gap: 14px; }
   .panel > :not(legend) { clear: both; }
   .glyph { width: 30px; height: 38px; flex: none; }
   .glyph .g-shell { fill: #fff; stroke: var(--ink); stroke-width: 1.5; }
@@ -107,7 +111,7 @@
 
   /* remote mode: above the buttons, it decides what the buttons are set up with */
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .modes-t { grid-column: 1 / -1; margin: 0 0 -4px 4px; font: 500 18px/1.2 var(--display); letter-spacing: -.01em; }
+  .modes-t { grid-column: 1 / -1; margin: 0 0 -4px; margin-inline-start: 4px; font: 500 18px/1.2 var(--display); letter-spacing: -.01em; }
   .mode { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; padding: 16px 18px; border: 1px solid var(--hair);
     border-radius: 18px; background: var(--panel); cursor: pointer; transition: border-color .2s, box-shadow .2s; }
   .mode:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(var(--ir-rgb),.12); }
@@ -133,15 +137,16 @@
   .rows { display: grid; }
   .row { display: grid; grid-template-columns: 40px 170px 1fr; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid #E3E8ED; }
   .row:first-child { border-top: 0; }
-  .keyhint { margin: 4px 0 0 52px; color: var(--steel); font-size: 15px; }
+  .keyhint { margin: 4px 0 0; margin-inline-start: 52px; color: var(--steel); font-size: 15px; }
   .keyhint[hidden] { display: none; }
   .row.keyrow { grid-template-columns: 40px 1fr; } /* Bluetooth: иконка и список в одну строку, без подписи */
   .ico { width: 40px; height: 40px; border-radius: 11px; background: var(--well); border: 1px solid var(--hair); display: grid; place-items: center; color: var(--ink); }
   .ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .row > span { font-size: 15px; color: var(--steel); }
   select, input[type=text] { font: 15px var(--body); height: 44px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 11px; background: #fff; color: var(--ink); width: 100%; min-width: 0; }
-  select { appearance: none; padding-right: 36px; font-weight: 500; background-image: linear-gradient(45deg, transparent 50%, var(--steel) 50%), linear-gradient(135deg, var(--steel) 50%, transparent 50%);
+  select { appearance: none; padding-inline-end: 36px; font-weight: 500; background-image: linear-gradient(45deg, transparent 50%, var(--steel) 50%), linear-gradient(135deg, var(--steel) 50%, transparent 50%);
     background-position: calc(100% - 19px) 19px, calc(100% - 14px) 19px; background-size: 5px 5px; background-repeat: no-repeat; }
+  [dir=rtl] select { background-position: 14px 19px, 19px 19px; } /* the arrow at the start side: no logical background-position */
   input[type=text] { font-family: var(--mono); }
   select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
@@ -180,7 +185,7 @@
   .fw[open] summary::after { transform: translateY(2px) rotate(-135deg); }
   .fw summary:hover, .fw[open] summary { color: var(--ink); border-color: var(--steel); }
   .fw summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .fw-body { margin-top: 14px; text-align: left; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 22px 24px 24px; }
+  .fw-body { margin-top: 14px; text-align: start; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); padding: 22px 24px 24px; }
   .fw p { margin: 0 0 10px; }
   .fw-how, #fwNotes { color: var(--steel); font-size: 15px; }
   #fwNotes { white-space: pre-wrap; }
@@ -196,16 +201,32 @@
   footer { border-top: 1px solid var(--hair); padding: 22px 0 40px; color: var(--steel); font-size: 13px; text-align: center; display: grid; gap: 4px; }
   #device { font-family: var(--mono); }
   .lang { position: relative; }
-  #langBtn { width: 44px; padding: 0; font-size: 18px; border-color: var(--hair); background: var(--panel); }
+  #langBtn { width: 44px; padding: 0; border-radius: 50%; border-color: var(--hair); background: var(--panel); display: grid; place-items: center; }
   #langBtn:hover { background: var(--well); color: var(--ink); }
-  #langSelect { position: absolute; right: 0; top: calc(100% + 6px); width: auto; min-width: 150px; height: auto; z-index: 3; padding: 6px; border-radius: 12px; }
+  #langBtn[aria-expanded=true] { border-color: var(--steel); }
+  /* a flag: 4:3, rounded, a hairline so the white of the British and Israeli flags shows on white */
+  .flag { width: 20px; height: 15px; border-radius: 2px; overflow: hidden; flex: none; box-shadow: 0 0 0 1px var(--hair); display: block; }
+  .flag svg { display: block; width: 100%; height: 100%; }
+  #langList { position: absolute; inset-inline-end: 0; top: calc(100% + 8px); z-index: 3; margin: 0; padding: 6px; list-style: none; min-width: 180px;
+    border: 1px solid var(--hair); border-radius: 14px; background: var(--panel); box-shadow: 0 10px 30px rgba(15,23,32,.18);
+    animation: langIn .12s ease-out; }
+  @keyframes langIn { from { opacity: 0; transform: translateY(-4px); } }
+  #langList li { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; cursor: pointer;
+    font-size: 15px; font-weight: 500; white-space: nowrap; }
+  #langList li:hover, #langList li.active { background: var(--well); }
+  #langList li[aria-selected=true] { background: var(--well); }
+  #langList li[aria-selected=true]::after { content: ""; margin-inline-start: auto; width: 5px; height: 10px; border: solid var(--ink); border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg); }
+  #langList [lang=he] { font-family: "IBM Plex Sans Hebrew", system-ui, sans-serif; } /* «עברית» in the list of any page language */
+  #langList:focus { outline: none; }
+  #langList:focus-visible li.active { outline: 2px solid var(--ink); outline-offset: -2px; } /* keyboard only */
   fieldset { border: 0; padding: 0; margin: 0; }
   dialog { border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); color: var(--ink); max-width: 380px; padding: 24px; }
   dialog::backdrop { background: rgba(15,23,32,.35); backdrop-filter: blur(2px); }
   .dlg-row { display: flex; gap: 12px; }
-  .findrow { padding: 0 0 9px 238px; margin-top: -4px; }
+  .findrow { padding: 0 0 9px; padding-inline-start: 238px; margin-top: -4px; }
   .models3 { display: grid; grid-auto-flow: column; column-gap: 12px; font-size: 13px; line-height: 1.6; color: var(--steel); }
-  .models3.under { padding: 0 0 6px 238px; margin-top: -2px; }
+  .models3.under { padding: 0 0 6px; padding-inline-start: 238px; margin-top: -2px; }
   button.link { height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--steel); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   button.link:hover:not(:disabled) { background: none; color: var(--ink); }
   /* one size for every step: the window does not jump (owner, 16.12.2026); the picture takes what is left */
@@ -226,17 +247,17 @@
   #finderPic.go .fp-ray { animation: ray 1.1s ease-out both; }
   #finderPic.go .fp-ray:nth-of-type(2) { animation-delay: .12s; } #finderPic.go .fp-ray:nth-of-type(3) { animation-delay: .24s; }
   #finderPic.go .fp-key.on { animation: hit .45s ease-out; transform-box: fill-box; transform-origin: center; }
-  #finder ol { margin: 0 0 14px; padding-left: 20px; }
+  #finder ol { margin: 0 0 14px; padding-inline-start: 20px; }
   #finder ol li { margin: 4px 0; }
   #finder .fmode { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; white-space: nowrap; }
   #finder .fmode { flex-wrap: wrap; }
   #finder .fmode select { flex: 1; min-width: 10em; }
   #finder .fvar { font-weight: 600; margin: 0 0 4px; }
   #finder .dlg-row { flex-wrap: wrap; margin-top: 12px; }
-  #finderClose { margin-left: auto; } /* «Done» at the right edge; «Yes» and «No» side by side */
-  #finder { position: fixed; } /* the × sits in its top right corner */
-  #finder .ftitle { margin-top: 0; padding-right: 40px; }
-  .xclose { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--steel); }
+  #finderClose { margin-inline-start: auto; } /* «Done» at the end edge; «Yes» and «No» side by side */
+  #finder { position: fixed; } /* the × sits in its top end corner */
+  #finder .ftitle { margin-top: 0; padding-inline-end: 40px; }
+  .xclose { position: absolute; top: 12px; inset-inline-end: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--steel); }
   .xclose:hover { background: var(--well); color: var(--ink); }
   .xclose svg { width: 22px; height: 22px; }
   #finderYes, #finderNo { min-width: 150px; height: 54px; font-size: 18px; font-weight: 600; }
@@ -248,7 +269,7 @@
     .wrap { padding: 0 16px; }
     .stage svg { max-width: 230px; margin: 0 auto; }
     .row { grid-template-columns: 40px 1fr; gap: 6px 12px; }
-    .findrow, .models3.under { padding-left: 0; }
+    .findrow, .models3.under { padding-inline-start: 0; }
     .row select { grid-column: 1 / -1; }
     .row.keyrow select { grid-column: 2; }
     .manual .three { grid-template-columns: 1fr; }
@@ -256,7 +277,7 @@
     .panel { padding: 18px; }
     .legend-t { font-size: 16px; }
     .panel legend { flex-wrap: wrap; }
-    button.send { margin-left: 44px; }
+    button.send { margin-inline-start: 44px; }
     .lock { width: 86%; } .lock .pill { white-space: normal; border-radius: 18px; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } body:not(.live) .pulse { opacity: .6; } }
@@ -267,8 +288,8 @@
   <header class="bar">
     <div class="mark"><i></i>UlpanIR</div>
     <div class="lang">
-      <button type="button" id="langBtn" aria-haspopup="listbox" aria-expanded="false">🌐</button>
-      <select id="langSelect" size="2" hidden></select>
+      <button type="button" id="langBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="langList"><span class="flag"></span></button>
+      <ul id="langList" role="listbox" tabindex="-1" hidden></ul>
     </div>
   </header>
 
@@ -360,8 +381,8 @@
           <label class="inline"><input type="checkbox" name="assigned"> <span data-i18n="assigned"></span></label>
           <div class="three">
             <label><span data-i18n="protocol"></span><select name="protocol"></select></label>
-            <label><span data-i18n="address"></span><input type="text" name="address" placeholder="0x32" autocomplete="off"></label>
-            <label><span data-i18n="command"></span><input type="text" name="command" placeholder="0x02" autocomplete="off"></label>
+            <label><span data-i18n="address"></span><input type="text" name="address" placeholder="0x32" autocomplete="off" dir="ltr"></label>
+            <label><span data-i18n="command"></span><input type="text" name="command" placeholder="0x02" autocomplete="off" dir="ltr"></label>
           </div>
           <p class="preview" data-preview>—</p>
         </div>
@@ -462,7 +483,7 @@ import {
   parseLatest, updatePlan, sha256Hex, withTimeout, otaBegin, otaChunks, otaEnd, OTA, PING, MODE, KEYS, KEY_LIST, keyInfo, keysFor, hidKind,
   errorReason,
 } from './protocol.js';
-import { DEFAULT_LANG, LANGS, t } from './i18n.js';
+import { DEFAULT_LANG, LANGS, FLAGS, dirOf, t } from './i18n.js';
 import { DEVICES, findPreset, finderVariants } from './devices.js';
 
 const params = new URLSearchParams(location.search);
@@ -528,32 +549,82 @@ function renderDynamic() {
 
 function applyLang() {
   document.documentElement.lang = lang;
+  document.documentElement.dir = dirOf(lang); // Hebrew: the whole layout right to left
+  placeCallouts(dirOf(lang));
+  $('#langBtn .flag').innerHTML = FLAGS[lang];
+  for (const li of langList.children) li.setAttribute('aria-selected', String(li.dataset.lang === lang));
   document.title = tr('title');
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = tr(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-label]').forEach((el) => el.setAttribute('aria-label', tr(el.dataset.i18nLabel)));
   $('#langBtn').title = tr('language');
   $('#langBtn').setAttribute('aria-label', tr('language'));
+  langList.setAttribute('aria-label', tr('language'));
   for (const k of ['a', 'b']) { renderPickers(k); renderKeys(k); }
   renderDynamic();
   if (typeof renderFinder === 'function') renderFinder();
 }
 
-const langSelect = $('#langSelect');
-for (const [code, name] of Object.entries(LANGS)) langSelect.add(new Option(name, code));
-function closeLang() { langSelect.hidden = true; $('#langBtn').setAttribute('aria-expanded', 'false'); }
-$('#langBtn').addEventListener('click', () => {
-  langSelect.value = lang;
-  langSelect.hidden = !langSelect.hidden;
-  $('#langBtn').setAttribute('aria-expanded', String(!langSelect.hidden));
-  if (!langSelect.hidden) langSelect.focus();
-});
-langSelect.addEventListener('change', () => {
-  lang = langSelect.value;
+// The callouts of the remote drawing: on the right of the remote, or on the left when the page is right to left.
+// The remote itself is not mirrored: it is a real thing (openspec add-hebrew-rtl). In rtl the <text> runs leftwards
+// from x by itself (direction is inherited), so only the x positions change.
+function placeCallouts(dir) {
+  const s = dir === 'rtl' ? -1 : 1, cx = 450;
+  for (const g of document.querySelectorAll('#remote .r-btn')) {
+    const r = Number(g.querySelector('.key').getAttribute('r')), y = g.querySelector('.key').getAttribute('cy');
+    g.querySelector('.co-line').setAttribute('d', `M${cx + s * r} ${y} L${cx + s * 190} ${y}`);
+    g.querySelector('.co-dot').setAttribute('cx', cx + s * r);
+    g.querySelector('.co-t').setAttribute('x', cx + s * 202);
+  }
+}
+
+// The language list: a flag and the name of each language in that language; Enter or a click opens it,
+// arrows move, Enter picks, Esc or a click elsewhere closes. A native <select> cannot show the flags.
+const langList = $('#langList');
+for (const [code, name] of Object.entries(LANGS)) {
+  const li = document.createElement('li');
+  li.role = 'option'; li.dataset.lang = code; li.id = 'lang-' + code;
+  // the row follows the page (flags in one column); the name keeps its own direction
+  li.innerHTML = `<span class="flag">${FLAGS[code]}</span><span lang="${code}" dir="${dirOf(code)}"></span>`;
+  li.lastChild.textContent = name;
+  langList.append(li);
+}
+const langItems = () => [...langList.children];
+function activeLang(li) {
+  langItems().forEach((x) => x.classList.toggle('active', x === li));
+  langList.setAttribute('aria-activedescendant', li.id);
+}
+function openLang() {
+  langList.hidden = false;
+  $('#langBtn').setAttribute('aria-expanded', 'true');
+  activeLang(langItems().find((li) => li.dataset.lang === lang));
+  langList.focus();
+}
+function closeLang(focusButton = false) {
+  if (langList.hidden) return;
+  langList.hidden = true;
+  $('#langBtn').setAttribute('aria-expanded', 'false');
+  if (focusButton) $('#langBtn').focus();
+}
+function pickLang(code) {
+  closeLang(true);
+  if (code === lang) return;
+  lang = code;
   try { localStorage.setItem('ulpanir.lang', lang); } catch (e) { /* storage blocked */ }
-  closeLang();
   applyLang();
+}
+$('#langBtn').addEventListener('click', () => (langList.hidden ? openLang() : closeLang()));
+langList.addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) pickLang(li.dataset.lang); });
+langList.addEventListener('mousemove', (e) => { const li = e.target.closest('li'); if (li) activeLang(li); });
+langList.addEventListener('keydown', (e) => {
+  const items = langItems(), i = items.findIndex((li) => li.classList.contains('active'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    activeLang(items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]);
+  } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); activeLang(items[e.key === 'Home' ? 0 : items.length - 1]); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickLang(items[i].dataset.lang); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeLang(true); }
+  else if (e.key === 'Tab') closeLang();
 });
-langSelect.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter') closeLang(); });
 document.addEventListener('click', (e) => { if (!e.target.closest('.lang')) closeLang(); });
 
 const timers = params.has('fast') ? { pingMs: 3000, warnAfterMs: 9000, answerMs: 6000 } : TIMERS;
@@ -739,7 +810,8 @@ function renderPickers(k) {
   const brands = DEVICES[sel(k, 'type').value].brands;
   setOptions(sel(k, 'brand'), Object.entries(brands).map(([v, b]) => [v, b.name]), sel(k, 'brand').value);
   const models = brands[sel(k, 'brand').value].models;
-  setOptions(sel(k, 'model'), Object.entries(models).map(([v, m]) => [v, m.name]), sel(k, 'model').value);
+  setOptions(sel(k, 'model'), Object.entries(models).map(([v, m]) => [v, m.remoteModel ? `${m.name} (${tr('remoteName')})` : m.name]),
+    sel(k, 'model').value);
   const model = models[sel(k, 'model').value];
   const keepAction = sel(k, 'action').value;
   setOptions(sel(k, 'action'), [...Object.keys(model.buttons).map((v) => [v, tr('act' + v[0].toUpperCase() + v.slice(1))]),
