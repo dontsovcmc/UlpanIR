@@ -4,8 +4,11 @@
 [<img src="docs/img/flags/ru.svg" width="24" height="18" alt=""> Русский](README.ru.md) ·
 [<img src="docs/img/flags/he.svg" width="24" height="18" alt=""> עברית](README.he.md)
 
+<img src="docs/img/selfie-button.png" align="right" width="140" alt="A $1 Bluetooth selfie button: UlpanIR lives in its case">
+
 A small two-button remote on a key ring, made for teachers in the classroom. It lives in the case of a $1 Bluetooth
-selfie button. You choose what each button does, from your computer, in a couple of minutes.
+selfie button, like the one in the picture: the same case and buttons, new electronics inside. You choose what each
+button does, from your computer, in a couple of minutes.
 
 The remote has two modes; you switch between them on the setup page.
 
