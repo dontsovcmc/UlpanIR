@@ -16,7 +16,8 @@
 | LED1, LED2 | VSMY14940 (Vishay) | C511069 | `VSMY14940_Vishay_C511069.pdf`, фото `VSMY14940_photo.png` |
 | LED1, LED2 — замена | A-SP158IR1C-A02-2D (Amicc) | C5179598 | `A-SP158IR1C-A02-2D_Amicc_C5179598.pdf`; на площадках Vishay — `ir_led_footprint.png` |
 | LED3 | KT-0603R красный (KENTO) | C2286 | `KT-0603R_red_LED_C2286.pdf` |
-| SW1, SW2 | TS-1187A-B-A-B (XKB) | C318884 | `TS-1187A-B-A-B_switch_C318884.pdf` |
+| SW1, SW2 (v0.2) | TS-1187A-C-D-B (XKB), высота 2,0 мм | C318888 | не скачан; на LCSC — item.szlcsc.com/datasheet/TS-1187A-C-D-B/299980.html |
+| SW1, SW2 (v0.1) | TS-1187A-B-A-B (XKB), высота 1,5 мм | C318884 | `TS-1187A-B-A-B_switch_C318884.pdf` |
 | J1 | гребёнка 1×9, 2,54 мм, PZ254V-11-09P (XFCN) — в BOM не входит | C492408 | не скачан |
 | R1–R9 | резисторы UNI-ROYAL 0402WGF (общий даташит серии); коды по позициям — `../../hardware/components.md` | C25741, C26083, C25076, C25105, C25117, C17168 | `UNI-ROYAL_0402WGF_resistors.pdf` |
 | C1–C7, C9 | конденсаторы Samsung CL (общий каталог MLCC): C1, C2, C3, C5, C9 — C1525; C6/C7 — C52923; C4 — C45783 | C1525, C52923, C45783 | `Samsung_CL_MLCC_capacitors.pdf` |
