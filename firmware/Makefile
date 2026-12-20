@@ -3,6 +3,8 @@
 #                                0xFF up to 0x39000 (erases the first block of slot B)
 #                                (also boot.bin, remote-A.bin, remote-B.bin; layout in src/slot.h)
 #   make BOARD=weact APP=blink
+#   make APP=pocket           -> build/ulpanir/pocket.bin: pocket firmware (built-in codes, no Bluetooth); arguments
+#                                CODE_A_PROTO/ADDR/CMD, CODE_B_PROTO/ADDR/CMD, STUCK_MS (README «Прошивка „в кармане“»)
 #   make LOG=0                -> without the UART log (src/log.h)
 #   make SLEEP=0              -> Bluetooth session without sleep (debugger attaches; the current is milliamps)
 #   make HID_IDLE_MS=120000   -> Bluetooth session ends after 2 min without presses instead of 60 (power check)
@@ -52,10 +54,15 @@ ifeq ($(APP),remote)
 APP_SRC = src/main.c src/ir_frame.c src/ir_protocols.c src/ir_encode.c src/toggle_log.c src/toggle_store.c src/remote.c src/config_buttons.c src/ir_out.c src/ir_timing.c src/ir_tx.c src/settings.c src/settings_store.c src/dispatch.c src/proto.c src/ble_config.c src/log.c src/battery.c src/power.c \
           src/slot.c src/slot_store.c src/ota.c src/sha256.c \
           src/hid_keys.c src/hid_buttons.c src/hid_session.c src/hid_service.c src/ble_hid.c src/hal_sleep.c
+else ifeq ($(APP),pocket)
+# Pocket firmware: built-in codes, no Bluetooth (src/main_pocket.c, README «Прошивка „в кармане“»).
+APP_SRC = src/main_pocket.c src/pocket.c src/ir_frame.c src/ir_protocols.c src/ir_encode.c src/toggle_log.c \
+          src/toggle_store.c src/remote.c src/ir_out.c src/ir_timing.c src/ir_tx.c src/settings.c src/dispatch.c \
+          src/log.c src/battery.c src/proto.c src/hid_keys.c src/power.c src/slot.c src/slot_store.c
 else ifeq ($(APP),blink)
 APP_SRC = src/blink.c
 else
-$(error APP must be remote or blink)
+$(error APP must be remote, pocket or blink)
 endif
 SDK_SRC = $(SDK)/StdPeriphDriver/CH59x_clk.c $(SDK)/StdPeriphDriver/CH59x_gpio.c $(SDK)/StdPeriphDriver/CH59x_sys.c \
           $(SDK)/StdPeriphDriver/CH59x_timer0.c $(SDK)/StdPeriphDriver/CH59x_timer1.c $(SDK)/StdPeriphDriver/CH59x_pwr.c \
@@ -66,6 +73,24 @@ SDK_SRC += $(SDK)/StdPeriphDriver/CH59x_adc.c $(SDK)/StdPeriphDriver/CH59x_flash
            $(BLE)/Profile/hiddev.c $(BLE)/Profile/battservice.c $(BLE)/Profile/devinfoservice.c \
            $(BLE)/Profile/scanparamservice.c
 # HAL/SLEEP.c is replaced by src/hal_sleep.c (sleep only in the Bluetooth session)
+endif
+ifeq ($(APP),pocket)
+SDK_SRC += $(SDK)/StdPeriphDriver/CH59x_adc.c $(SDK)/StdPeriphDriver/CH59x_flash.c $(SDK)/StdPeriphDriver/CH59x_uart1.c
+# Built-in codes and the hold time (src/pocket.h). A protocol is named as in ir_protocols.h without IRP_: NEC, NECEXT,
+# SAMSUNG32, RC5, RC6, SIRC, KASEIKYO... The stamp file changes with the arguments, so the objects are rebuilt.
+CODE_A_PROTO ?= NEC
+CODE_A_ADDR  ?= 0x32
+CODE_A_CMD   ?= 0x81
+CODE_B_PROTO ?= NEC
+CODE_B_ADDR  ?= 0x32
+CODE_B_CMD   ?= 0x8A
+STUCK_MS     ?= 3000
+POCKET_DEFS = -DPOCKET_A_PROTOCOL=IRP_$(CODE_A_PROTO) -DPOCKET_A_ADDRESS=$(CODE_A_ADDR) -DPOCKET_A_COMMAND=$(CODE_A_CMD) \
+              -DPOCKET_B_PROTOCOL=IRP_$(CODE_B_PROTO) -DPOCKET_B_ADDRESS=$(CODE_B_ADDR) -DPOCKET_B_COMMAND=$(CODE_B_CMD) \
+              -DPOCKET_STUCK_MS=$(STUCK_MS)
+CFLAGS += $(POCKET_DEFS)
+POCKET_STAMP = $(BUILD)/pocket/flags
+$(shell mkdir -p $(BUILD)/pocket; echo '$(POCKET_DEFS)' | cmp -s - $(POCKET_STAMP) || echo '$(POCKET_DEFS)' > $(POCKET_STAMP))
 endif
 
 APP_OBJ = $(patsubst src/%.c,$(BUILD)/$(APP)/%.o,$(APP_SRC))
@@ -80,7 +105,7 @@ LIBS = -lISP592
 endif
 OUT = $(BUILD)/$(APP)
 
-ifeq ($(APP),remote)
+ifneq ($(filter remote pocket,$(APP)),)
 # Application linked twice: for slot A and for slot B (code is not position independent, design.md decision 2).
 # remote.bin is what the cable writes from address 0: bootloader padded to 16 KB + slot A.
 # Own startup (boot/start.S): main in machine mode, so the application's startup may write its CSRs.
@@ -127,7 +152,7 @@ $(OUT).bin: $(OUT).elf
 	$(OBJCOPY) -O binary $< $@
 endif
 
-$(BUILD)/$(APP)/%.o: src/%.c $(wildcard src/*.h) Makefile
+$(BUILD)/$(APP)/%.o: src/%.c $(wildcard src/*.h) Makefile $(POCKET_STAMP)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD)/sdk/%.o: $(SDK)/%.c Makefile
