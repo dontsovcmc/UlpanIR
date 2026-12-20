@@ -1,7 +1,8 @@
 /* UlpanIR pocket firmware (docs/superpowers/specs/2026-12-20-pocket-firmware-design.md): built-in codes (pocket.h,
  * make arguments), no Bluetooth, no config mode. Button A/B -> IR frame as in main.c; released -> power latch released.
- * A button held POCKET_STUCK_MS or both buttons -> IR stopped, latch released, chip in Shutdown: a pressed button keeps
- * the board powered, so it sleeps until both buttons are up, then the board goes dark by itself. */
+ * A button held POCKET_STUCK_MS or both buttons -> IR stopped, latch released, chip asleep: a pressed button keeps the
+ * board powered, so the chip sleeps and looks at the buttons every POCKET_POLL_MS; both up -> software reset, and the
+ * fresh start releases the latch as after any press (or sends the code if a button is pressed again by then). */
 #include "battery.h"
 #include "board.h"
 #include "config.h"
@@ -35,25 +36,65 @@ static bool fade_out(uint32_t total_ms, uint32_t *spent_ms) {
     return true;
 }
 
-/* Does not return. No wake-up source: releasing both buttons cuts the power (hardware/components.md §4); any wake-up
- * from Shutdown would reset the chip and send a frame again. */
+/* Sleep: how often the buttons are looked at. A press within this time after the release is not seen (the chip
+ * still sleeps, the button counts as held); 200 ms is shorter than a teacher takes the remote out and presses. */
+#define POCKET_POLL_MS 200
+
+/* The RTC trigger only wakes the chip from sleep. */
+__INTERRUPT __HIGH_CODE void RTC_IRQHandler(void) { R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR); }
+
+static void buttons_mode(GPIOModeTypeDef m) {
+    if (BTN_A_PORT_B) GPIOB_ModeCfg(BTN_A_PIN, m); else GPIOA_ModeCfg(BTN_A_PIN, m);
+    if (BTN_B_PORT_B) GPIOB_ModeCfg(BTN_B_PIN, m); else GPIOA_ModeCfg(BTN_B_PIN, m);
+}
+
+/* Buttons are read with the pull-ups on for a moment only: the button nodes are already high through R1/D3 when
+ * released, and the MCU side of D1/D2 charges in microseconds. */
+static bool both_up(void) {
+    buttons_mode(GPIO_ModeIN_PU);
+    DelayUs(20);
+    return !btn_a_down() && !btn_b_down();
+}
+
+/* Does not return. Why not Shutdown without wake-up (the first version): after both buttons are released the rail
+ * (C4 22 uF) is drained only by the sleeping chip, ~1 uA, for tens of seconds; a press in that time brings the power
+ * back without a reset and the remote looks dead (review 20.12.2026). Waking up from Shutdown is a reset that would
+ * send a frame again while the button is still held. So: sleep with RAM kept, RTC wake-up every POCKET_POLL_MS. */
 static void pocket_sleep(void) {
     ir_tx_stop();
     PFIC_DisableIRQ(TMR0_IRQn);
     led_set(0);
     power_hold(0);
-    /* Pull-down instead of pull-up: no current through a pressed button (25-90 uA each), no floating input. */
-    if (BTN_A_PORT_B) GPIOB_ModeCfg(BTN_A_PIN, GPIO_ModeIN_PD); else GPIOA_ModeCfg(BTN_A_PIN, GPIO_ModeIN_PD);
-    if (BTN_B_PORT_B) GPIOB_ModeCfg(BTN_B_PIN, GPIO_ModeIN_PD); else GPIOA_ModeCfg(BTN_B_PIN, GPIO_ModeIN_PD);
     R16_PA_INT_EN = 0;
     R16_PB_INT_EN = 0;
-    PWR_PeriphWakeUpCfg(DISABLE, RB_SLP_USB_WAKE | RB_SLP_RTC_WAKE | RB_SLP_GPIO_WAKE | RB_SLP_BAT_WAKE, Long_Delay);
-#ifdef DEBUG
-    while (!(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)) {
-    } /* the last log line out before the clock stops */
-#endif
-    LowPower_Shutdown(0);
+    LClk32K_Cfg(Clk32K_LSI, ENABLE);
+    LClk32K_Select(Clk32K_LSI); /* no 32 kHz crystal on the board */
+    sys_safe_access_enable();
+    R8_SLP_WAKE_CTRL = (R8_SLP_WAKE_CTRL & ~(RB_SLP_USB_WAKE | RB_SLP_GPIO_WAKE | RB_SLP_BAT_WAKE)) | RB_SLP_RTC_WAKE;
+    sys_safe_access_disable();
+    R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR);
+    PFIC_EnableIRQ(RTC_IRQn);
     for (;;) {
+        if (both_up()) {
+            mDelaymS(DEBOUNCE_MS); /* a bounce of a still pressed button is not a release */
+            if (both_up()) {
+                LOG("released after sleep -> restart");
+#ifdef DEBUG
+                while (!(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)) {
+                }
+#endif
+                SYS_ResetExecute();
+            }
+        }
+        /* Pull-down while asleep: no current through a pressed button (25-90 uA each), no floating input. */
+        buttons_mode(GPIO_ModeIN_PD);
+#ifdef DEBUG
+        while (!(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)) {
+        } /* the log line out before the clock stops */
+#endif
+        RTC_TRIGFunCfg((uint32_t)POCKET_POLL_MS * 32768 / 1000);
+        LowPower_Sleep(RB_PWR_RAM2K | RB_PWR_RAM24K | RB_XT_PRE_EN); /* as src/hal_sleep.c, without the radio */
+        HSECFG_Current(HSE_RCur_100); /* back to rated current (lowered for sleep) */
     }
 }
 
@@ -88,7 +129,7 @@ int main(void) {
         now++;
         bool a_down = btn_a_down(), b_down = btn_b_down();
         if (pocket_tick(&pocket, now, a_down, b_down)) {
-            LOG("%lu ms: %s -> shutdown until released", now, a_down && b_down ? "both buttons" : "button held");
+            LOG("%lu ms: %s -> sleep until released", now, a_down && b_down ? "both buttons" : "button held");
             pocket_sleep();
         }
         action_t a = remote_tick(&remote, now, a_down, b_down);
@@ -117,6 +158,8 @@ int main(void) {
             now += spent;
             LOG("%lu ms: low battery fade-out %s", now, done ? "done" : "cut short by a press");
             pe = power_fade_done(&pwr, done);
+            /* the fade means a release; pocket_tick did not run meanwhile: a new press counts the 3 s anew */
+            pocket_init(&pocket, DEBOUNCE_MS, POCKET_STUCK_MS);
         }
         if (pe == PWR_EV_OFF) {
             LOG("%lu ms: released, power off", now);
