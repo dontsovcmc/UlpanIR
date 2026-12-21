@@ -19,3 +19,5 @@ bool DebugRvswd::verify(uint32_t addr, const uint8_t *data, uint32_t len) {
 void DebugRvswd::reset() { fp_reset(); }
 
 void DebugRvswd::detach() { fp_detach(); }
+
+const char *DebugRvswd::why() const { return fp_why(); }

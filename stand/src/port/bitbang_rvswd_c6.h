@@ -156,7 +156,7 @@ static inline void ConfigureIOForRVSWD(struct SWIOState *state) {
 // увеличить (design Risks «RVSWD с C6 не работает»). funprog ставит MEDIUM для CH59x.
 #ifdef TARGET_S3
 // S3: ЦП 240 МГц и первый запуск на железе — медленнее в 6 раз (полупериод ~2 мкс при MEDIUM), потом ускорять.
-#define RV_SLOW 6
+#define RV_SLOW 2
 #else
 #define RV_SLOW 1
 #endif

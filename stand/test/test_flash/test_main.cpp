@@ -81,7 +81,7 @@ void test_receive_broken() {
   r->io.send(header(4096, 0x12345678));
   r->io.send_bytes(img);
   r->stand.step(0);
-  TEST_ASSERT_EQUAL_STRING("# flash: обрыв приёма\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# flash: обрыв приёма: 100 из 4096\n", r->out.all.c_str());
   TEST_ASSERT_GREATER_OR_EQUAL_UINT32(2000, r->out.time_of("обрыв"));
   TEST_ASSERT_LESS_THAN_UINT32(2200, r->out.time_of("обрыв"));
   TEST_ASSERT_FALSE(r->debug.touched);

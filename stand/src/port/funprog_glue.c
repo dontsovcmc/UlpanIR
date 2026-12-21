@@ -4,6 +4,8 @@
 
 #include <driver/gpio.h>
 #include <soc/gpio_sig_map.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "pins.h"
@@ -23,6 +25,19 @@
 #pragma GCC diagnostic pop
 
 static struct SWIOState st;
+
+static char why_buf[200];
+
+void fp_dbg(const char *format, ...) {
+  va_list a;
+  va_start(a, format);
+  vsnprintf(why_buf, sizeof why_buf, format, a);
+  va_end(a);
+  size_t n = strlen(why_buf);
+  while (n && (why_buf[n - 1] == '\n' || why_buf[n - 1] == '\r')) why_buf[--n] = 0;
+}
+
+const char *fp_why(void) { return why_buf; }
 
 #define MASK_C (1u << PIN_SWCLK)
 #define MASK_D (1u << PIN_SWDIO)
@@ -59,8 +74,21 @@ int fp_attach(uint8_t *family, uint8_t uid[8]) {
   st.pinmaskD = (int)MASK_D;
   ResetInternalProgrammingState(&st);
   uint8_t reply[8];
+  why_buf[0] = 0;
   int r = DetermineChipTypeAndSectorInfo(&st, reply);
-  if (r) return r;
+  if (r) {
+    // Ещё одно сырое чтение DMSTATUS: 0xffffffff и ошибка чётности — SWDIO никто не тянет вниз (нет питания или
+    // провода), другое — чип отвечает, но не так, как ждёт funprog.
+    char msg[sizeof why_buf];
+    snprintf(msg, sizeof msg, "%s", why_buf);
+    st.opmode = 2;
+    ConfigureIOForRVSWD(&st);
+    uint32_t v = 0;
+    int rc = MCFReadReg32(&st, DMSTATUS, &v);
+    int idle = !!(RV_IN() & MASK_D);
+    snprintf(why_buf, sizeof why_buf, "r=%d; %.120s; DMSTATUS rc=%d 0x%08lx; SWDIO=%d", r, msg, rc, (unsigned long)v, idle);
+    return r;
+  }
   if (st.target_chip_type == CHIP_UNKNOWN) return -1;
   *family = (uint8_t)st.target_chip_type;
   memset(uid, 0, 8);

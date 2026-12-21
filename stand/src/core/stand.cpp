@@ -242,7 +242,11 @@ void Stand::end_session() {
 
 void Stand::cmd_chip() {
   ChipId id;
-  if (!session(id)) return d_.out.reply("chip: нет ответа");
+  if (!session(id)) {
+    const char *w = d_.debug.why();
+    if (*w) return d_.out.reply("chip: нет ответа (%s)", w);
+    return d_.out.reply("chip: нет ответа");
+  }
   end_session();
   char buf[8];
   if (id.family != FAMILY_CH59X)
@@ -273,9 +277,11 @@ void Stand::cmd_flash(char *len_s, char *crc_s) {
   }
 
   const char *err = nullptr;
-  char errbuf[48];
-  if (d_.in.bytes(img, len, FLASH_IDLE_MS) < len) {
-    err = "обрыв приёма";
+  char errbuf[64];
+  size_t got = d_.in.bytes(img, len, FLASH_IDLE_MS);
+  if (got < len) {
+    snprintf(errbuf, sizeof errbuf, "обрыв приёма: %lu из %lu", (unsigned long)got, (unsigned long)len);
+    err = errbuf;
   } else if (crc32(img, len) != crc) {
     err = "crc32 не сходится";
   } else {

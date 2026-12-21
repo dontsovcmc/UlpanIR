@@ -11,4 +11,5 @@ class DebugRvswd final : public core::Debug {
   bool verify(uint32_t addr, const uint8_t *data, uint32_t len) override;
   void reset() override;
   void detach() override;
+  const char *why() const override;
 };
