@@ -1,7 +1,7 @@
 # Host unit tests (clang/gcc on the development machine, no hardware).
 CC ?= cc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -O1 -I../src -fsanitize=address,undefined
-TESTS = test_hid_keys test_hid_buttons test_hid_session test_ir_encode test_toggle_log test_ir_timing test_remote test_config_buttons test_settings test_dispatch test_proto test_power test_slot test_sha256 test_ota
+TESTS = test_hid_keys test_hid_buttons test_hid_session test_ir_encode test_toggle_log test_ir_timing test_remote test_config_buttons test_settings test_dispatch test_proto test_power test_pocket test_pocket_bad test_slot test_sha256 test_ota
 
 all: $(TESTS)
 	@for t in $(TESTS); do ./$$t || exit 1; done
@@ -30,6 +30,10 @@ test_proto: test_proto.c ../src/proto.c ../src/proto.h ../src/settings.c ../src/
 	$(CC) $(CFLAGS) -o $@ test_proto.c ../src/proto.c ../src/settings.c ../src/ir_protocols.c ../src/hid_keys.c
 test_power: test_power.c ../src/power.c ../src/power.h
 	$(CC) $(CFLAGS) -o $@ test_power.c ../src/power.c
+test_pocket: test_pocket.c ../src/pocket.c ../src/pocket.h ../src/settings.c ../src/settings.h
+	$(CC) $(CFLAGS) -o $@ test_pocket.c ../src/pocket.c ../src/settings.c ../src/ir_protocols.c
+test_pocket_bad: test_pocket.c ../src/pocket.c ../src/pocket.h ../src/settings.c ../src/settings.h
+	$(CC) $(CFLAGS) -DPOCKET_BAD -DPOCKET_A_ADDRESS=0x1FF -o $@ test_pocket.c ../src/pocket.c ../src/settings.c ../src/ir_protocols.c
 
 test_slot: test_slot.c ../src/slot.c ../src/slot.h ../src/settings.c ../src/settings.h
 	$(CC) $(CFLAGS) -o $@ test_slot.c ../src/slot.c ../src/settings.c ../src/ir_protocols.c
