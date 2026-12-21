@@ -19,6 +19,7 @@ namespace core {
 constexpr uint32_t PRESS_MAX_MS = 10000;
 constexpr uint32_t FLASH_MAX_LEN = 256 * 1024;
 constexpr uint32_t FLASH_IDLE_MS = 2000;      // обрыв приёма образа
+constexpr uint32_t FLASH_CHUNK = 4096;       // блок образа между подтверждениями «приём N»
 constexpr uint32_t BLE_DEFAULT_MS = 10000;
 constexpr uint32_t BLE_MAX_MS = 60000;
 // Гипотеза: C4 22 мкФ заряжается через Q3 и МК стартует быстрее 50 мс после нажатия A.

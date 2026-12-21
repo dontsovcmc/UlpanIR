@@ -58,7 +58,11 @@ void setup() {
   debug.begin();
   adc.begin();
   usb_lock.begin();
-  Serial.setRxBufferSize(16 * 1024);  // образ `#flash` идёт сплошным потоком
+  Serial.setRxBufferSize(16 * 1024);  // блок образа `#flash` (4 КБ) с запасом
+  // Не ждать компьютер, когда он не читает (порт закрыт): иначе HWCDC держит каждую запись до 20 × 100 мс под замком
+  // вывода, лог пульта идёт без конца, и стенд перестаёт отвечать (S3, 22.12.2026). Строки, которые некому читать,
+  // теряются — так и надо.
+  Serial.setTxTimeoutMs(0);
   Serial.begin();
   uart_log.begin();
   ir.begin();

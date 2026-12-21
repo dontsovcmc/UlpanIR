@@ -4,6 +4,8 @@
 #include "../fakes/fakes.h"
 #include "core/crc32.h"
 
+#define FLASH_TEST_LEN 9000
+
 static Rig *r;
 void setUp() { r = new Rig; }
 void tearDown() { delete r; }
@@ -12,6 +14,19 @@ static std::vector<uint8_t> image(size_t n) {
   std::vector<uint8_t> v(n);
   for (size_t i = 0; i < n; i++) v[i] = (uint8_t)(i * 7 + 3);
   return v;
+}
+
+// Вывод без подтверждений приёма «# приём N».
+static std::string noack() {
+  std::string out, line;
+  for (char c : r->out.all) {
+    line += c;
+    if (c == '\n') {
+      if (line.rfind("# приём ", 0) != 0) out += line;
+      line.clear();
+    }
+  }
+  return out + line;
 }
 
 static std::string header(size_t n, uint32_t crc) {
@@ -49,7 +64,7 @@ void test_image_written() {
   TEST_ASSERT_EQUAL_UINT32(4096, r->debug.verified_len);
   TEST_ASSERT_EQUAL_MEMORY(img.data(), r->debug.chip, 4096);
   assert_session_order();
-  TEST_ASSERT_TRUE(r->out.all.rfind("# flash: записано 4096 байт за ", 0) == 0);
+  TEST_ASSERT_TRUE(noack().rfind("# flash: записано 4096 байт за ", 0) == 0);
 }
 
 // Образ одним куском с командой и длина не кратна 256: хвост сектора — 0xFF.
@@ -61,7 +76,7 @@ void test_image_tail_padded() {
   TEST_ASSERT_TRUE(r->j.find("erase 0 1024 program") >= 0);
   TEST_ASSERT_EQUAL_MEMORY(img.data(), r->debug.chip, 1000);
   TEST_ASSERT_EQUAL_HEX8(0xFF, r->debug.chip[1023]);
-  TEST_ASSERT_TRUE(r->out.all.rfind("# flash: записано 1000 байт за ", 0) == 0);
+  TEST_ASSERT_TRUE(noack().rfind("# flash: записано 1000 байт за ", 0) == 0);
 }
 
 // «Образ испорчен по дороге»
@@ -70,7 +85,7 @@ void test_image_corrupted() {
   r->io.send(header(img.size(), core::crc32(img.data(), img.size()) ^ 1));
   r->io.send_bytes(img);
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# flash: crc32 не сходится\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# flash: crc32 не сходится\n", noack().c_str());
   TEST_ASSERT_FALSE(r->debug.touched);
   TEST_ASSERT_EQUAL(-1, r->j.find("press"));
 }
@@ -93,8 +108,17 @@ void test_bad_length_and_crc() {
   TEST_ASSERT_EQUAL_STRING(
       "# flash: неверная длина: 0\n# flash: неверная длина: 262145\n# flash: неверная длина: 12a\n"
       "# flash: неверный crc32: 1234567\n# flash: неверный crc32: 1234567g\n",
-      r->out.all.c_str());
+      noack().c_str());
   TEST_ASSERT_FALSE(r->debug.touched);
+}
+
+// Подтверждения приёма после каждого блока и после хвоста.
+void test_receive_acks() {
+  auto img = image(FLASH_TEST_LEN);
+  r->io.send(header(img.size(), core::crc32(img.data(), img.size())));
+  r->io.send_bytes(img);
+  r->run();
+  TEST_ASSERT_TRUE(r->out.all.find("# приём 4096\n# приём 8192\n# приём 9000\n") != std::string::npos);
 }
 
 void test_max_length_accepted() {
@@ -102,7 +126,7 @@ void test_max_length_accepted() {
   r->io.send(header(img.size(), core::crc32(img.data(), img.size())));
   r->io.send_bytes(img);
   r->run();
-  TEST_ASSERT_TRUE(r->out.all.rfind("# flash: записано 262144 байт за ", 0) == 0);
+  TEST_ASSERT_TRUE(noack().rfind("# flash: записано 262144 байт за ", 0) == 0);
 }
 
 void test_verify_mismatch() {
@@ -111,7 +135,7 @@ void test_verify_mismatch() {
   r->io.send(header(img.size(), core::crc32(img.data(), img.size())));
   r->io.send_bytes(img);
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# flash: сверка не сошлась 0x00500\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# flash: сверка не сошлась 0x00500\n", noack().c_str());
   assert_session_order();
 }
 
@@ -121,7 +145,7 @@ void test_flash_no_chip() {
   r->io.send(header(img.size(), core::crc32(img.data(), img.size())));
   r->io.send_bytes(img);
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# flash: нет ответа чипа\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# flash: нет ответа чипа\n", noack().c_str());
   TEST_ASSERT_TRUE(r->j.find("detach") >= 0);
   TEST_ASSERT_EQUAL(0, r->lines.low);
 }
@@ -132,7 +156,7 @@ void test_flash_wrong_family() {
   r->io.send(header(img.size(), core::crc32(img.data(), img.size())));
   r->io.send_bytes(img);
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# flash: не CH59x: CH32V003\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# flash: не CH59x: CH32V003\n", noack().c_str());
   TEST_ASSERT_EQUAL(-1, r->j.find("erase"));
   TEST_ASSERT_EQUAL(-1, r->j.find("write"));
   TEST_ASSERT_EQUAL(0, r->lines.low);
@@ -145,7 +169,7 @@ void test_flash_no_memory() {
   r->io.send_bytes(img);
   r->io.send("#info\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# flash: нет памяти: 512 байт\n# ulpanir_stand 0.1.0 uptime=0\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# flash: нет памяти: 512 байт\n# ulpanir_stand 0.1.0 uptime=0\n", noack().c_str());
   TEST_ASSERT_FALSE(r->debug.touched);
 }
 
@@ -153,7 +177,7 @@ void test_flash_no_memory() {
 void test_chip() {
   r->io.send("#chip\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# chip: CH59x uid=123456789abcdef0\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# chip: CH59x uid=123456789abcdef0\n", noack().c_str());
   assert_session_order();
 }
 
@@ -162,7 +186,7 @@ void test_chip_absent() {
   r->debug.present = false;
   r->io.send("#chip\n");
   r->stand.step(0);
-  TEST_ASSERT_EQUAL_STRING("# chip: нет ответа\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# chip: нет ответа\n", noack().c_str());
   TEST_ASSERT_LESS_OR_EQUAL_UINT32(2000, r->out.time_of("нет ответа"));
   TEST_ASSERT_EQUAL(0, r->lines.low);
 }
@@ -171,7 +195,7 @@ void test_chip_wrong_family() {
   r->debug.family = 0x42;
   r->io.send("#chip\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# chip: не CH59x: 0x42\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# chip: не CH59x: 0x42\n", noack().c_str());
 }
 
 // «Пульт снова чистый» — часть стенда: стирается вся DataFlash, основная flash не тронута.
@@ -179,7 +203,7 @@ void test_erase_data() {
   memset(r->debug.chip, 0x5A, 0x1000);
   r->io.send("#erase data\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# erase: настройки стёрты\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# erase: настройки стёрты\n", noack().c_str());
   TEST_ASSERT_TRUE(r->j.find("erase 458752 32768 data") >= 0);
   TEST_ASSERT_EQUAL_HEX8(0x5A, r->debug.chip[0]);
   assert_session_order();
@@ -188,7 +212,7 @@ void test_erase_data() {
 void test_erase_unknown_area() {
   r->io.send("#erase all\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# erase: неизвестная область: all\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# erase: неизвестная область: all\n", noack().c_str());
   TEST_ASSERT_FALSE(r->debug.touched);
 }
 
@@ -196,7 +220,7 @@ void test_erase_no_chip() {
   r->debug.present = false;
   r->io.send("#erase data\n");
   r->run();
-  TEST_ASSERT_EQUAL_STRING("# erase: нет ответа чипа\n", r->out.all.c_str());
+  TEST_ASSERT_EQUAL_STRING("# erase: нет ответа чипа\n", noack().c_str());
 }
 
 int main() {
@@ -207,6 +231,7 @@ int main() {
   RUN_TEST(test_image_corrupted);
   RUN_TEST(test_receive_broken);
   RUN_TEST(test_bad_length_and_crc);
+  RUN_TEST(test_receive_acks);
   RUN_TEST(test_max_length_accepted);
   RUN_TEST(test_verify_mismatch);
   RUN_TEST(test_flash_no_chip);

@@ -277,8 +277,17 @@ void Stand::cmd_flash(char *len_s, char *crc_s) {
   }
 
   const char *err = nullptr;
-  char errbuf[64];
-  size_t got = d_.in.bytes(img, len, FLASH_IDLE_MS);
+  char errbuf[220];
+  // Блоками по FLASH_CHUNK с подтверждением «приём N»: компьютер шлёт следующий блок только после него, иначе
+  // приёмный буфер USB переполняется и байты теряются (HWCDC их молча выбрасывает).
+  size_t got = 0;
+  while (got < len) {
+    size_t want = len - got < FLASH_CHUNK ? len - got : FLASH_CHUNK;
+    size_t k = d_.in.bytes(img + got, want, FLASH_IDLE_MS);
+    got += k;
+    if (k < want) break;
+    d_.out.reply("приём %lu", (unsigned long)got);
+  }
   if (got < len) {
     snprintf(errbuf, sizeof errbuf, "обрыв приёма: %lu из %lu", (unsigned long)got, (unsigned long)len);
     err = errbuf;
@@ -295,14 +304,15 @@ void Stand::cmd_flash(char *len_s, char *crc_s) {
         snprintf(errbuf, sizeof errbuf, "не CH59x: %s", family_name(id.family, buf, sizeof buf));
         err = errbuf;
       } else if (!d_.debug.erase(0, padded, Area::Program) || !d_.debug.write(0, img, padded)) {
-        err = "нет ответа чипа";
+        snprintf(errbuf, sizeof errbuf, "нет ответа чипа%s%s", *d_.debug.why() ? ": " : "", d_.debug.why());
+        err = errbuf;
       } else {
-        for (uint32_t off = 0; off < padded; off += FLASH_BLOCK) {
-          if (!d_.debug.verify(off, img + off, FLASH_BLOCK)) {
-            snprintf(errbuf, sizeof errbuf, "сверка не сошлась 0x%05lx", (unsigned long)off);
-            err = errbuf;
-            break;
-          }
+        // Сначала весь образ одной сверкой; не сошлось — по блокам, чтобы назвать первый плохой.
+        if (!d_.debug.verify(0, img, padded)) {
+          uint32_t off = 0;
+          while (off < padded && d_.debug.verify(off, img + off, FLASH_BLOCK)) off += FLASH_BLOCK;
+          snprintf(errbuf, sizeof errbuf, "сверка не сошлась 0x%05lx", (unsigned long)(off < padded ? off : 0));
+          err = errbuf;
         }
       }
       // Перезапуск и сразу отпустить A: пульт выключится сам (design §6).
@@ -311,7 +321,9 @@ void Stand::cmd_flash(char *len_s, char *crc_s) {
   }
   d_.mem.release(img);
   if (err) return d_.out.reply("flash: %s", err);
-  d_.out.reply("flash: записано %lu байт за %lu мс", (unsigned long)len, (unsigned long)(d_.clock.now_ms() - t0));
+  const char *w = d_.debug.why();  // повторы сбойных посылок, если были
+  d_.out.reply("flash: записано %lu байт за %lu мс%s%s%s", (unsigned long)len, (unsigned long)(d_.clock.now_ms() - t0),
+               *w ? " (" : "", w, *w ? ")" : "");
 }
 
 void Stand::cmd_erase(char *area) {

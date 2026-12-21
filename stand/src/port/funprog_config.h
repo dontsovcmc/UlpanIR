@@ -11,5 +11,10 @@
 #define CH5xx_UNLOCK 0
 #define UPDI_SUPPORT 0
 #define MCO_SUPPORT 0
+#ifdef TARGET_S3
+// как funprog_config.h программатора ESP32-S2: без внешней подтяжки 10 кОм на SWDIO, на встроенной
+#define R_GLITCH_HIGH
+#define MAX_IN_TIMEOUT 1000  // как там же: ожидание ответа однопроводного SWIO
+#endif
 
 #endif

@@ -1,0 +1,5 @@
+https://github.com/cnlohr/esp32s2-cookbook
+commit 79817fdc3f95b471a5708689e6d812125f12f175 (2026-11-18)
+Взят без правок: ch32v003programmer/main/bitbang_rvswdio_esp32s2.h — биты RVSWD программатора на ESP32-S2.
+У ESP32-S3 те же регистры GPIO (GPIO.out_w1ts…) и то же ядро Xtensa LX7, поэтому файл используется как есть
+(вариант стенда TARGET_S3). Что зависит от платформы (DisableISR/EnableISR, выводы) — stand/src/port/funprog_glue.c.
