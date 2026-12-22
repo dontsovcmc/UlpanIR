@@ -283,6 +283,12 @@ make flash-link
 с этой платой он всё время отвечает `protocol error 0x55`, хотя прошивка проходит. Вручную — та же команда `flash` с
 `--chip CH59X`, в цикле. После прошивки: `wlink set-power disable3v3`, нажать кнопку на плате.
 
+**Без WCH-LinkE — [morim_flasher](https://github.com/dontsovcmc/morim_flasher).** ESP32-S3 Super Mini —
+программатор CH592: батарейку вынуть, те же 4 провода к J1 (GPIO1 → J1.5, GPIO2 → J1.4, GND → J1.3, 3V3 → J1.8), образ пульта за ~9 с.
+Прошивка программатора и прошивка пульта файлом `.bin` — из браузера: https://dontsovcmc.github.io/morim_flasher/?lang=ru.
+Из консоли (в его репозитории) — `uv run tools/flash.py <путь>/build/ulpanir/remote.bin`. Это код прошивки стенда на S3,
+вынесенный отдельно: только прошивка, без проверок платы.
+
 ## Стенд (`../stand`)
 
 ESP32-C6 Super Mini шьёт плату через гребёнку J1 по 2-проводной отладке (RVSWD) и проверяет её: нажимает кнопки,

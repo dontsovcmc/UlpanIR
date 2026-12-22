@@ -211,6 +211,9 @@ make -C stand serve   # страница прошивки локально: http
 
 ## Прошивка CH592 через S3: что и почему (22.12.2026)
 
+Только прошивка, без стенда, — отдельный репозиторий [morim_flasher](https://github.com/dontsovcmc/morim_flasher)
+(тот же код, страница прошивки из браузера: https://dontsovcmc.github.io/morim_flasher/?lang=ru).
+
 - **Биты RVSWD** — `src/port/bitbang_rvswdio_esp32s3.h`, файл программатора на ESP32-S2 автора ch32fun
   (`vendor/esp32s2-cookbook`, без правок) с одной вставкой (`tools/make_bitbang_s3.py`): чтение `GPIO_OUT_REG` перед
   каждой задержкой полутакта. У S3 два ядра на одной шине: запись в GPIO доходит до ноги с опозданием, задержка
