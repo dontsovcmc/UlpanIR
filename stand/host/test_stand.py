@@ -42,7 +42,6 @@ class FakeStand:
         self.inbuf = b""
         self.binary_left = 0
         self.flash_len = 0
-        self.chunk = 0
         self.codes = False
         self.config_mode = False
         self.off_at = 0.0  # питание есть до этого времени
@@ -64,11 +63,6 @@ class FakeStand:
                 k = min(self.binary_left, len(self.inbuf))
                 self.inbuf = self.inbuf[k:]
                 self.binary_left -= k
-                self.chunk += k
-                got = self.flash_len - self.binary_left
-                if self.chunk >= 4096 or not self.binary_left:  # как стенд: «приём N» на каждые 4 КБ и на хвост
-                    self.chunk = 0
-                    self.emit(0.001, f"# приём {got}")
                 if not self.binary_left:
                     self.emit(3.0, f"# flash: записано {self.flash_len} байт за 3000 мс")
                 continue
@@ -245,7 +239,6 @@ def test_flash_sends_header_and_image():
     ans = link.flash(img)
     assert sent[0] == f"#flash 10240 {stand.zlib.crc32(img):08x}\n".encode()
     assert b"".join(sent[1:]) == img
-    assert [len(x) for x in sent[1:]] == [4096, 4096, 2048]  # следующий блок — после «приём N»
     assert ans == "# flash: записано 10240 байт за 3000 мс"
 
 

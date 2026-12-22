@@ -51,18 +51,12 @@ void stream_task(void *) {
 
 void setup() {
   // DTR/RTS с компьютера иначе перезагружают C6 посреди работы (опыт waterius_flasher)
-#ifndef TARGET_S3  // у S3 такого бита нет: клиент держит RTS=0, DTR=0
   SET_PERI_REG_MASK(USB_SERIAL_JTAG_CHIP_RST_REG, USB_SERIAL_JTAG_USB_UART_CHIP_RST_DIS);
-#endif
   lines.begin();
   debug.begin();
   adc.begin();
   usb_lock.begin();
-  Serial.setRxBufferSize(16 * 1024);  // блок образа `#flash` (4 КБ) с запасом
-  // Не ждать компьютер, когда он не читает (порт закрыт): иначе HWCDC держит каждую запись до 20 × 100 мс под замком
-  // вывода, лог пульта идёт без конца, и стенд перестаёт отвечать (S3, 22.12.2026). Строки, которые некому читать,
-  // теряются — так и надо.
-  Serial.setTxTimeoutMs(0);
+  Serial.setRxBufferSize(16 * 1024);  // образ `#flash` идёт сплошным потоком
   Serial.begin();
   uart_log.begin();
   ir.begin();

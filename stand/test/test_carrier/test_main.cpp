@@ -54,15 +54,10 @@ void test_command_no_signal() {
                            r->out.all.c_str());
 }
 
-void test_command_bad_time_and_no_pin() {
+void test_command_bad_time() {
   r->io.send("#carrier 0\n#carrier x\n");
   r->run();
   TEST_ASSERT_EQUAL_STRING("# carrier: время 1–30000 мс\n# carrier: время 1–30000 мс\n", r->out.all.c_str());
-  r->out.all.clear();
-  r->carrier.has_pin = false;
-  r->io.send("#carrier\n");
-  r->run();
-  TEST_ASSERT_EQUAL_STRING("# carrier: нет вывода под площадку IRK на этой плате стенда\n", r->out.all.c_str());
 }
 
 int main() {
@@ -70,6 +65,6 @@ int main() {
   RUN_TEST(test_nec_38k_third);
   RUN_TEST(test_glitches_ignored);
   RUN_TEST(test_command_no_signal);
-  RUN_TEST(test_command_bad_time_and_no_pin);
+  RUN_TEST(test_command_bad_time);
   return UNITY_END();
 }

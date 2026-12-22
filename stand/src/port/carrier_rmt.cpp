@@ -5,8 +5,6 @@
 
 #include "pins.h"
 
-#ifdef PIN_IRK
-
 namespace {
 
 // Пачка кончается тишиной 400 мкс (метка NEC — 560 мкс и длиннее, паузы — от 560 мкс): каждая метка — своё чтение.
@@ -17,8 +15,6 @@ constexpr uint8_t FILTER_TICKS = 8;  // 100 нс
 rmt_data_t symbols[96];
 
 }  // namespace
-
-bool CarrierRmt::available() { return true; }
 
 size_t CarrierRmt::capture(uint8_t *level, uint32_t *ticks, size_t cap, uint32_t timeout_ms) {
   ir_.pause();
@@ -52,9 +48,3 @@ size_t CarrierRmt::capture(uint8_t *level, uint32_t *ticks, size_t cap, uint32_t
   return n;
 }
 
-#else
-
-bool CarrierRmt::available() { return false; }
-size_t CarrierRmt::capture(uint8_t *, uint32_t *, size_t, uint32_t) { return 0; }
-
-#endif

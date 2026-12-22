@@ -154,7 +154,7 @@ static inline void ConfigureIOForRVSWD(struct SWIOState *state) {
 
 // Гипотеза: полупериоды 0,25/0,5/2 мкс (40/80/320 тактов при 160 МГц) CH592 принимает; если нет —
 // увеличить (design Risks «RVSWD с C6 не работает»). funprog ставит MEDIUM для CH59x.
-#define RV_SLOW 1  // S3 этот файл не использует: у него биты ESP32-S2 (vendor/esp32s2-cookbook)
+#define RV_SLOW 1
 static void SetProtocolSpeed(struct SWIOState *state, enum ProtocolSpeed speed) {
   state->protocol_speed = speed;
   switch (speed) {

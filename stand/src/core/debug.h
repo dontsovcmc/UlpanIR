@@ -32,8 +32,6 @@ class Debug {
   virtual void reset() = 0;
   // Отпустить SWDIO/SWCLK без перезапуска (после неудачного attach).
   virtual void detach() = 0;
-  // Почему не удалось подключиться (для ответа «chip: нет ответа (…)»); "" — нечего сказать.
-  virtual const char *why() const { return ""; }
 
  protected:
   ~Debug() = default;

@@ -31,7 +31,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ESPRESSIF_VID = 0x303A
-FLASH_CHUNK = 4096  # как FLASH_CHUNK в src/core/stand.h
 REPORTS = Path(__file__).resolve().parent.parent / "reports"
 
 # Проверяемые коды: A = 0x32/0x02, B = 0x32/0x03, 3 кадра/с, полный кадр (docs/ble_protocol.md).
@@ -144,26 +143,10 @@ class Link:
         while self.clock() < end:
             self.pump()
 
-    def ready(self, timeout: float = 10.0) -> None:
-        """Дождаться ответа на `#info`: открытие порта может перезапустить ESP32-S3, и команда, посланная до конца
-        его загрузки, пропадёт, а образ `#flash` прочитается как поток команд."""
-        end = self.clock() + timeout
-        while self.clock() < end:
-            m = self.send("#info")
-            try:
-                self.wait("ulpanir_stand", m, 1.0)
-                return
-            except StandError:
-                continue
-        raise StandError(f"стенд не отвечает на #info за {timeout:g} с")
-
     def flash(self, image: bytes, timeout: float = 90.0) -> str:
-        """Образ блоками по 4 КБ: следующий — после «# приём N» стенда (иначе буфер USB стенда переполняется)."""
         m = self.send(f"#flash {len(image)} {zlib.crc32(image) & 0xFFFFFFFF:08x}")
-        for i in range(0, len(image), FLASH_CHUNK):
-            self.t.write(image[i : i + FLASH_CHUNK])
-            self.wait(f"приём {min(i + FLASH_CHUNK, len(image))}", m, 5.0)
-            m = self.mark()
+        for i in range(0, len(image), 4096):
+            self.t.write(image[i : i + 4096])
         return self.wait("flash:", m, timeout).text
 
 
@@ -411,7 +394,6 @@ def main(argv: list[str] | None = None) -> int:
     echo = (lambda s: print("  | " + s)) if a.verbose or a.cmd == "monitor" else None
     link = Link(port, echo=echo)
     try:
-        link.ready()
         if a.cmd == "monitor":
             for c in a.commands:
                 link.send(c)

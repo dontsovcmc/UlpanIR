@@ -286,8 +286,7 @@ make flash-link
 **Без WCH-LinkE — [morim_flasher](https://github.com/dontsovcmc/morim_flasher).** ESP32-S3 Super Mini —
 программатор CH592: батарейку вынуть, те же 4 провода к J1 (GPIO1 → J1.5, GPIO2 → J1.4, GND → J1.3, 3V3 → J1.8), образ пульта за ~9 с.
 Прошивка программатора и прошивка пульта файлом `.bin` — из браузера: https://dontsovcmc.github.io/morim_flasher/?lang=ru.
-Из консоли (в его репозитории) — `uv run tools/flash.py <путь>/build/ulpanir/remote.bin`. Это код прошивки стенда на S3,
-вынесенный отдельно: только прошивка, без проверок платы.
+Из консоли (в его репозитории) — `uv run tools/flash.py <путь>/build/ulpanir/remote.bin`.
 
 ## Стенд (`../stand`)
 

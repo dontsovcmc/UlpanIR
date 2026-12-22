@@ -3,4 +3,3 @@ reports/
 host/__pycache__/
 host/.pytest_cache/
 .pytest_cache/
-tools/ch5xx_loader/loader.lst
