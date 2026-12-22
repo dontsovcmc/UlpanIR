@@ -7,7 +7,6 @@
 class CarrierRmt : public core::CarrierProbe {
  public:
   explicit CarrierRmt(IrRmt &ir) : ir_(ir) {}
-  bool available() override;
   size_t capture(uint8_t *level, uint32_t *ticks, size_t cap, uint32_t timeout_ms) override;
 
  private:

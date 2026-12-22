@@ -154,12 +154,7 @@ static inline void ConfigureIOForRVSWD(struct SWIOState *state) {
 
 // Гипотеза: полупериоды 0,25/0,5/2 мкс (40/80/320 тактов при 160 МГц) CH592 принимает; если нет —
 // увеличить (design Risks «RVSWD с C6 не работает»). funprog ставит MEDIUM для CH59x.
-#ifdef TARGET_S3
-// S3: ЦП 240 МГц и первый запуск на железе — медленнее в 6 раз (полупериод ~2 мкс при MEDIUM), потом ускорять.
-#define RV_SLOW 6
-#else
 #define RV_SLOW 1
-#endif
 static void SetProtocolSpeed(struct SWIOState *state, enum ProtocolSpeed speed) {
   state->protocol_speed = speed;
   switch (speed) {

@@ -241,11 +241,9 @@ class FakeMem : public core::Memory {
 // Несущая: заранее заготовленные длительности.
 class FakeCarrier : public core::CarrierProbe {
  public:
-  bool has_pin = true;
   std::vector<uint8_t> level;
   std::vector<uint32_t> ticks;
   uint32_t asked_ms = 0;
-  bool available() override { return has_pin; }
   size_t capture(uint8_t *l, uint32_t *t, size_t cap, uint32_t timeout_ms) override {
     asked_ms = timeout_ms;
     size_t n = ticks.size() < cap ? ticks.size() : cap;

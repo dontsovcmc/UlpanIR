@@ -15,7 +15,6 @@ constexpr size_t CARRIER_MAX_DUR = 4096;  // длительностей за о�
 // Длительность 0 — конец пачки (дальше тишина). Возвращает число длительностей; 0 — сигнала не было.
 class CarrierProbe {
  public:
-  virtual bool available() = 0;  // есть ли вывод под замер (на S3 — нет)
   virtual size_t capture(uint8_t *level, uint32_t *ticks, size_t cap, uint32_t timeout_ms) = 0;
 
  protected:

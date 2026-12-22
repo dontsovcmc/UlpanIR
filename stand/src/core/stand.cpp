@@ -190,7 +190,6 @@ void Stand::cmd_ir(char *mode) {
 // Несущая на площадке IRK пульта (провод к выводу стенда): ждать пачки ms миллисекунд — за это время нажать
 // кнопку пульта — и разобрать частоту и долю периода с открытым ключом.
 void Stand::cmd_carrier(char *ms) {
-  if (!d_.carrier.available()) return d_.out.reply("carrier: нет вывода под площадку IRK на этой плате стенда");
   uint32_t t = CARRIER_DEFAULT_MS;
   if (ms) {
     char *end;
